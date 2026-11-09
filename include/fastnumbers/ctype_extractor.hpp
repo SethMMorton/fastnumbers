@@ -97,11 +97,11 @@ public:
                         : replace_value(ReplaceType::HUGE_, input);
                 } else if (err == ErrorType::POS_TINY) {
                     return std::holds_alternative<std::monostate>(m_tiny)
-                        ? T{ 0 }
+                        ? T { 0 }
                         : replace_value(ReplaceType::TINY_, input);
                 } else if (err == ErrorType::NEG_TINY) {
                     return std::holds_alternative<std::monostate>(m_tiny)
-                        ? -T{ 0 }
+                        ? -T { 0 }
                         : replace_value(ReplaceType::TINY_, input);
                 }
             }

@@ -1006,7 +1006,9 @@ class TestErrorHandlingConversionFunctionsSuccessful:
         assert func("1e1000", inf=10.0, huge=12.0) == 12.0
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
-    def test_inf_nan_tiny_huge_ignored_for_normal_input(self, func: TryReal | TryFloat) -> None:
+    def test_inf_nan_tiny_huge_ignored_for_normal_input(
+        self, func: TryReal | TryFloat
+    ) -> None:
         assert func("1.5", inf=0, nan=1, tiny=2, huge=3) == 1.5
         assert func(1.5, inf=0, nan=1, tiny=2, huge=3) == 1.5
 

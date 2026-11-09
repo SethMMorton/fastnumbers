@@ -344,7 +344,7 @@ inline void consume_digits(const char*& str, const std::size_t len) noexcept
     // of eight. Stop processing if not all eight characters are digits.
     const std::size_t number_of_eights = len / 8;
     for (std::size_t i = 0; i < number_of_eights; ++i) {
-        if (fast_float::is_made_of_eight_digits_fast(str)) {
+        if (fast_float::is_made_of_eight_digits_fast(fast_float::read8_to_u64(str))) {
             str += 8;
         } else {
             break;
@@ -646,7 +646,9 @@ inline T parse_int(
         if constexpr (overflow_cutoff<T>() > 8) {
             const std::size_t number_of_eights = len / 8;
             for (std::size_t i = 0; i < number_of_eights; ++i) {
-                if (fast_float::is_made_of_eight_digits_fast(str)) {
+                if (fast_float::is_made_of_eight_digits_fast(
+                        fast_float::read4_to_u32(str)
+                    )) {
                     value = value * 100000000
                         + fast_float::parse_eight_digits_unrolled(str);
                     str += 8;
@@ -691,23 +693,6 @@ parse_float(const char* str, const char* end, bool& error, bool& overflow) noexc
     T value;
     const fast_float::from_chars_result res = fast_float::from_chars(str, end, value);
     error = !(res.ptr == end && res.ec == std::errc());
-    const bool valid = res.ptr == end;
-    const char* infinity_start = str;
-    if (infinity_start != end && (*infinity_start == '+' || *infinity_start == '-')) {
-        ++infinity_start;
-    }
-    const bool explicit_infinity = quick_detect_infinity(
-        infinity_start, static_cast<std::size_t>(end - infinity_start)
-    );
-    bool nonzero_mantissa = false;
-    for (const char* digit = str;
-         valid && digit != end && *digit != 'e' && *digit != 'E';
-         ++digit) {
-        nonzero_mantissa = nonzero_mantissa || (*digit >= '1' && *digit <= '9');
-    }
-    overflow = valid
-        && !explicit_infinity
-        && (res.ec == std::errc::result_out_of_range || std::isinf(value)
-            || (value == 0 && nonzero_mantissa));
+    overflow = res.ec == std::errc::result_out_of_range;
     return value;
 }
