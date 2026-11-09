@@ -12,6 +12,10 @@ enum class ActionType {
     INF_ACTION, ///< Return infinity
     NEG_NAN_ACTION, ///< Return negative NaN
     NEG_INF_ACTION, ///< Return negative infinity
+    TINY_ACTION, ///< Return tiny number
+    HUGE_ACTION, ///< Return huge number
+    NEG_TINY_ACTION, ///< Return negative tiny number
+    NEG_HUGE_ACTION, ///< Return negative huge number
     ERROR_INVALID_INT, ///< Raise invalid int exception
     ERROR_INVALID_FLOAT, ///< Raise invalid float exception
     ERROR_INVALID_BASE, ///< Raise invalid base exception
@@ -23,8 +27,12 @@ enum class ActionType {
 /// The types of errors this class can encounter
 enum class ErrorType {
     BAD_VALUE, ///< Error because the given value was not valid
-    OVERFLOW_, ///< Error because the given value was out-of-range
+    INT_OVERFLOW, ///< Error because the given integer value was out-of-range
     TYPE_ERROR, ///< Error because the input was not of correct type
+    POS_HUGE, ///< Error because the given positive float value was too big
+    NEG_HUGE, ///< Error because the given negative float value was too big
+    POS_TINY, ///< Error because the given positive float value was too small
+    NEG_TINY, ///< Error because the given negative float value was too small
 };
 
 /**

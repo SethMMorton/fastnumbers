@@ -153,6 +153,8 @@ static PyObject* fastnumbers_try_real(
     PyObject* input = nullptr;
     PyObject* inf = Selectors::ALLOWED;
     PyObject* nan = Selectors::ALLOWED;
+    PyObject* huge = Selectors::ALLOWED;
+    PyObject* tiny = Selectors::ALLOWED;
     PyObject* on_fail = Selectors::INPUT;
     PyObject* on_type_error = Selectors::RAISE;
     bool coerce = true;
@@ -168,6 +170,8 @@ static PyObject* fastnumbers_try_real(
                            "x", false,  &input,
                            "$inf", false, &inf,
                            "$nan", false, &nan,
+                           "$huge", false, &huge,
+                           "$tiny", false, &tiny,
                            "$on_fail", false, &on_fail,
                            "$on_type_error", false, &on_type_error,
                            "$coerce", true, &coerce,
@@ -188,6 +192,8 @@ static PyObject* fastnumbers_try_real(
         impl.set_type_error_action(on_type_error);
         impl.set_inf_action(inf);
         impl.set_nan_action(nan);
+        impl.set_huge_action(huge);
+        impl.set_tiny_action(tiny);
         impl.set_coerce(coerce);
         impl.set_denoise(denoise);
         impl.set_underscores_allowed(allow_underscores);
@@ -209,6 +215,8 @@ static PyObject* fastnumbers_try_float(
     PyObject* input = nullptr;
     PyObject* inf = Selectors::ALLOWED;
     PyObject* nan = Selectors::ALLOWED;
+    PyObject* huge = Selectors::ALLOWED;
+    PyObject* tiny = Selectors::ALLOWED;
     PyObject* on_fail = Selectors::INPUT;
     PyObject* on_type_error = Selectors::RAISE;
     bool allow_underscores = false;
@@ -222,6 +230,8 @@ static PyObject* fastnumbers_try_float(
                            "x", false,  &input,
                            "$inf", false, &inf,
                            "$nan", false, &nan,
+                           "$huge", false, &huge,
+                           "$tiny", false, &tiny,
                            "$on_fail", false, &on_fail,
                            "$on_type_error", false, &on_type_error,
                            "$allow_underscores", true, &allow_underscores,
@@ -240,6 +250,8 @@ static PyObject* fastnumbers_try_float(
         impl.set_type_error_action(on_type_error);
         impl.set_inf_action(inf);
         impl.set_nan_action(nan);
+        impl.set_huge_action(huge);
+        impl.set_tiny_action(tiny);
         impl.set_underscores_allowed(allow_underscores);
         impl.set_unicode_allowed(allow_unicode_chars);
         auto convert = [impl = std::move(impl)](PyObject* x) -> PyObject* {
@@ -357,6 +369,8 @@ static PyObject* fastnumbers_array(
     PyObject* output = nullptr;
     PyObject* inf = Selectors::ALLOWED;
     PyObject* nan = Selectors::ALLOWED;
+    PyObject* huge = Selectors::ALLOWED;
+    PyObject* tiny = Selectors::ALLOWED;
     PyObject* on_fail = Selectors::RAISE;
     PyObject* on_overflow = Selectors::RAISE;
     PyObject* on_type_error = Selectors::RAISE;
@@ -372,6 +386,8 @@ static PyObject* fastnumbers_array(
                            "output", false, &output,
                            "$inf", false, &inf,
                            "$nan", false, &nan,
+                           "$huge", false, &huge,
+                           "$tiny", false, &tiny,
                            "$on_fail", false, &on_fail,
                            "$on_overflow", false, &on_overflow,
                            "$on_type_error", false, &on_type_error,
@@ -389,6 +405,8 @@ static PyObject* fastnumbers_array(
             output,
             inf,
             nan,
+            huge,
+            tiny,
             on_fail,
             on_overflow,
             on_type_error,
@@ -1144,6 +1162,8 @@ PyObject* Selectors::POS_INFINITY = nullptr;
 PyObject* Selectors::NEG_INFINITY = nullptr;
 PyObject* Selectors::POS_NAN = nullptr;
 PyObject* Selectors::NEG_NAN = nullptr;
+PyObject* Selectors::POS_ZERO = nullptr;
+PyObject* Selectors::NEG_ZERO = nullptr;
 PyObject* Selectors::ALLOWED = nullptr;
 PyObject* Selectors::DISALLOWED = nullptr;
 PyObject* Selectors::INPUT = nullptr;
@@ -1182,6 +1202,8 @@ PyMODINIT_FUNC PyInit_fastnumbers()
     Selectors::NEG_INFINITY = PyFloat_FromString(neg_inf_str);
     Selectors::POS_NAN = PyFloat_FromString(pos_nan_str);
     Selectors::NEG_NAN = PyFloat_FromString(neg_nan_str);
+    Selectors::POS_ZERO = PyFloat_FromDouble(0.0);
+    Selectors::NEG_ZERO = PyFloat_FromDouble(-0.0);
     Py_DecRef(pos_inf_str);
     Py_DecRef(neg_inf_str);
     Py_DecRef(pos_nan_str);

@@ -281,7 +281,7 @@ private:
     {
         if (value == static_cast<T>(-1) && PyErr_Occurred()) {
             const ErrorType err = PyErr_ExceptionMatches(PyExc_OverflowError)
-                ? ErrorType::OVERFLOW_
+                ? ErrorType::INT_OVERFLOW
                 : ErrorType::BAD_VALUE;
             PyErr_Clear();
             return err;
@@ -296,7 +296,7 @@ private:
         int overflow = false;
         const T value = func(m_obj, &overflow);
         if (overflow) {
-            return ErrorType::OVERFLOW_;
+            return ErrorType::INT_OVERFLOW;
         }
         if (value == static_cast<T>(-1) && PyErr_Occurred()) {
             PyErr_Clear();

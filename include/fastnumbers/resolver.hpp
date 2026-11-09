@@ -25,6 +25,8 @@ public:
     explicit Resolver(const int base) noexcept
         : m_inf(Selectors::ALLOWED)
         , m_nan(Selectors::ALLOWED)
+        , m_tiny(Selectors::ALLOWED)
+        , m_huge(Selectors::ALLOWED)
         , m_fail(Selectors::RAISE)
         , m_type_error(Selectors::RAISE)
         , m_base(base)
@@ -34,6 +36,8 @@ public:
     Resolver(const Resolver& rhs) noexcept
         : m_inf(Selectors::incref(rhs.m_inf))
         , m_nan(Selectors::incref(rhs.m_nan))
+        , m_tiny(Selectors::incref(rhs.m_tiny))
+        , m_huge(Selectors::incref(rhs.m_huge))
         , m_fail(Selectors::incref(rhs.m_fail))
         , m_type_error(Selectors::incref(rhs.m_type_error))
         , m_base(rhs.m_base)
@@ -43,6 +47,8 @@ public:
     Resolver(Resolver&& rhs) noexcept
         : m_inf(std::exchange(rhs.m_inf, nullptr))
         , m_nan(std::exchange(rhs.m_nan, nullptr))
+        , m_tiny(std::exchange(rhs.m_tiny, nullptr))
+        , m_huge(std::exchange(rhs.m_huge, nullptr))
         , m_fail(std::exchange(rhs.m_fail, nullptr))
         , m_type_error(std::exchange(rhs.m_type_error, nullptr))
         , m_base(std::exchange(rhs.m_base, 0))
@@ -56,6 +62,8 @@ public:
     {
         Selectors::decref(m_inf);
         Selectors::decref(m_nan);
+        Selectors::decref(m_tiny);
+        Selectors::decref(m_huge);
         Selectors::decref(m_fail);
         Selectors::decref(m_type_error);
     };
@@ -70,6 +78,18 @@ public:
     void set_nan_action(PyObject* nan_value) noexcept
     {
         m_nan = Selectors::incref(nan_value);
+    }
+
+    // Define how a tiny return value will be interpreted
+    void set_tiny_action(PyObject* tiny_value) noexcept
+    {
+        m_tiny = Selectors::incref(tiny_value);
+    }
+
+    // Define how a huge return value will be interpreted
+    void set_huge_action(PyObject* huge_value) noexcept
+    {
+        m_huge = Selectors::incref(huge_value);
     }
 
     /// Define how a conversion failure will be interpreted
@@ -119,6 +139,22 @@ public:
                     case ActionType::NEG_NAN_ACTION:
                         return nan_action(input, true);
 
+                    // Return the appropriate value for when a tiny value is found
+                    case ActionType::TINY_ACTION:
+                        return tiny_action(input, false);
+
+                    // Return the appropriate value for when negative tiny value is found
+                    case ActionType::NEG_TINY_ACTION:
+                        return tiny_action(input, true);
+
+                    // Return the appropriate value for when a huge value is found
+                    case ActionType::HUGE_ACTION:
+                        return huge_action(input, false);
+
+                    // Return the appropriate value for when negative huge value is found
+                    case ActionType::NEG_HUGE_ACTION:
+                        return huge_action(input, true);
+
                     // These actions are indicative of TypeErrors
                     case ActionType::ERROR_BAD_TYPE_INT:
                     case ActionType::ERROR_BAD_TYPE_FLOAT:
@@ -140,6 +176,12 @@ private:
 
     /// The desired return action for NaN
     PyObject* m_nan;
+
+    /// The desired return action for tiny return values
+    PyObject* m_tiny;
+
+    /// The desired return action for huge return values
+    PyObject* m_huge;
 
     /// The desired return action for conversion failure
     PyObject* m_fail;
@@ -170,6 +212,18 @@ private:
         return m_nan == Selectors::INPUT ? input : m_nan;
     }
 
+    /// Return the appropriate action for a tiny return value
+    PyObject* tiny_obj(PyObject* input) const noexcept
+    {
+        return m_tiny == Selectors::INPUT ? input : m_tiny;
+    }
+
+    /// Return the appropriate action for a huge return value
+    PyObject* huge_obj(PyObject* input) const noexcept
+    {
+        return m_huge == Selectors::INPUT ? input : m_huge;
+    }
+
     /// Return the appropriate action for a conversion failure
     PyObject* fail_obj(PyObject* input) const noexcept
     {
@@ -182,40 +236,78 @@ private:
         return m_type_error == Selectors::INPUT ? input : m_type_error;
     }
 
-    /// Return the appropriate value if infinity was detected
-    PyObject* inf_action(PyObject* input, bool negative) const noexcept
+    /// Return the appropriate value.
+    PyObject* take_action(
+        PyObject* input,
+        PyObject* value,
+        const bool negative,
+        PyObject* neg_selector,
+        PyObject* pos_selector,
+        const char* invalid_msg
+    ) const noexcept
     {
-        PyObject* my_inf = inf_obj(input);
-        if (my_inf == Selectors::ALLOWED) {
-            return increment_reference(
-                negative ? Selectors::NEG_INFINITY : Selectors::POS_INFINITY
-            );
-        } else if (my_inf == Selectors::RAISE) {
-            PyErr_SetString(PyExc_ValueError, "infinity is disallowed");
+        if (value == Selectors::ALLOWED) {
+            return increment_reference(negative ? neg_selector : pos_selector);
+        } else if (value == Selectors::RAISE) {
+            PyErr_SetString(PyExc_ValueError, invalid_msg);
             return nullptr;
-        } else if (PyCallable_Check(my_inf)) {
-            return PyObject_CallFunctionObjArgs(my_inf, input, nullptr);
+        } else if (PyCallable_Check(value)) {
+            return PyObject_CallFunctionObjArgs(value, input, nullptr);
         } else { // handles INPUT and a custom default value
-            return increment_reference(my_inf);
+            return increment_reference(value);
         }
     }
 
-    /// Return the appropriate value if NaN was detected
-    PyObject* nan_action(PyObject* input, bool negative) const noexcept
+    /// Return the appropriate value if infinity was detected
+    PyObject* inf_action(PyObject* input, const bool negative) const noexcept
     {
-        PyObject* my_nan = nan_obj(input);
-        if (my_nan == Selectors::ALLOWED) {
-            return increment_reference(
-                negative ? Selectors::NEG_NAN : Selectors::POS_NAN
-            );
-        } else if (my_nan == Selectors::RAISE) {
-            PyErr_SetString(PyExc_ValueError, "NaN is disallowed");
-            return nullptr;
-        } else if (PyCallable_Check(my_nan)) {
-            return PyObject_CallFunctionObjArgs(my_nan, input, nullptr);
-        } else { // handles INPUT and a custom default value
-            return increment_reference(my_nan);
-        }
+        return take_action(
+            input,
+            inf_obj(input),
+            negative,
+            Selectors::NEG_INFINITY,
+            Selectors::POS_INFINITY,
+            "infinity is disallowed"
+        );
+    }
+
+    /// Return the appropriate value if NaN was detected
+    PyObject* nan_action(PyObject* input, const bool negative) const noexcept
+    {
+        return take_action(
+            input,
+            nan_obj(input),
+            negative,
+            Selectors::NEG_NAN,
+            Selectors::POS_NAN,
+            "NaN is disallowed"
+        );
+    }
+
+    /// Return the appropriate value if a tiny value was detected
+    PyObject* tiny_action(PyObject* input, const bool negative) const noexcept
+    {
+        return take_action(
+            input,
+            tiny_obj(input),
+            negative,
+            Selectors::NEG_ZERO,
+            Selectors::POS_ZERO,
+            "Float that oveflows to zero is disallowed"
+        );
+    }
+
+    /// Return the appropriate value if a huge value was detected
+    PyObject* huge_action(PyObject* input, const bool negative) const noexcept
+    {
+        return take_action(
+            input,
+            huge_obj(input),
+            negative,
+            Selectors::NEG_INFINITY,
+            Selectors::POS_INFINITY,
+            "Float that oveflows to infinity is disallowed"
+        );
     }
 
     /// Return the appropriate value if a conversion failure occured

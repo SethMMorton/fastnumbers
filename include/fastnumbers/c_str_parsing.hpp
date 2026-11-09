@@ -684,11 +684,30 @@ inline T parse_int(
 template <
     typename T,
     typename std::enable_if_t<std::is_floating_point_v<T>, bool> = true>
-inline T parse_float(const char* str, const char* end, bool& error) noexcept
+inline T
+parse_float(const char* str, const char* end, bool& error, bool& overflow) noexcept
 {
     // Use a very fast and accurate string-to-floating point parser
     T value;
     const fast_float::from_chars_result res = fast_float::from_chars(str, end, value);
     error = !(res.ptr == end && res.ec == std::errc());
+    const bool valid = res.ptr == end;
+    const char* infinity_start = str;
+    if (infinity_start != end && (*infinity_start == '+' || *infinity_start == '-')) {
+        ++infinity_start;
+    }
+    const bool explicit_infinity = quick_detect_infinity(
+        infinity_start, static_cast<std::size_t>(end - infinity_start)
+    );
+    bool nonzero_mantissa = false;
+    for (const char* digit = str;
+         valid && digit != end && *digit != 'e' && *digit != 'E';
+         ++digit) {
+        nonzero_mantissa = nonzero_mantissa || (*digit >= '1' && *digit <= '9');
+    }
+    overflow = valid
+        && !explicit_infinity
+        && (res.ec == std::errc::result_out_of_range || std::isinf(value)
+            || (value == 0 && nonzero_mantissa));
     return value;
 }

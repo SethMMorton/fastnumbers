@@ -60,6 +60,8 @@ def try_real(
     *,
     inf: Any = ...,
     nan: Any = ...,
+    huge: Any = ...,
+    tiny: Any = ...,
     on_fail: Any = ...,
     on_type_error: Any = ...,
     coerce: bool = ...,
@@ -74,6 +76,8 @@ def try_real(
     *,
     inf: TrySelectorsType | pyfloat | Callable[[pyfloat], pyfloat] = ...,
     nan: TrySelectorsType | pyfloat | Callable[[pyfloat], pyfloat] = ...,
+    huge: Any = ...,
+    tiny: Any = ...,
     on_fail: Any = ...,
     on_type_error: Any = ...,
     coerce: Literal[False],
@@ -88,6 +92,8 @@ def try_real(
     *,
     inf: TrySelectorsType | FloatInt | Callable[[NumInputT], FloatInt] = ...,
     nan: TrySelectorsType | FloatInt | Callable[[NumInputT], FloatInt] = ...,
+    huge: Any = ...,
+    tiny: Any = ...,
     on_fail: Any = ...,
     on_type_error: Any = ...,
     coerce: bool = ...,
@@ -102,6 +108,8 @@ def try_real(
     *,
     inf: ALLOWED_T | RAISE_T | FloatInt | Callable[[StrInputT], FloatInt] = ...,
     nan: ALLOWED_T | RAISE_T | FloatInt | Callable[[StrInputT], FloatInt] = ...,
+    huge: ALLOWED_T | RAISE_T | FloatInt | Callable[[StrInputT], FloatInt] = ...,
+    tiny: ALLOWED_T | RAISE_T | FloatInt | Callable[[StrInputT], FloatInt] = ...,
     on_fail: RAISE_T | FloatInt | Callable[[StrInputT], FloatInt],
     on_type_error: Any = ...,
     coerce: bool = ...,
@@ -119,6 +127,14 @@ def try_real(
     | StrInputT
     | Callable[[StrInputT], FloatInt | StrInputT] = ...,
     nan: TrySelectorsType
+    | FloatInt
+    | StrInputT
+    | Callable[[StrInputT], FloatInt | StrInputT] = ...,
+    huge: TrySelectorsType
+    | FloatInt
+    | StrInputT
+    | Callable[[StrInputT], FloatInt | StrInputT] = ...,
+    tiny: TrySelectorsType
     | FloatInt
     | StrInputT
     | Callable[[StrInputT], FloatInt | StrInputT] = ...,
@@ -136,6 +152,8 @@ def try_real(
     *,
     inf: ALLOWED_T | RAISE_T | FloatInt | Callable[[AnyInputT], FloatInt] = ...,
     nan: ALLOWED_T | RAISE_T | FloatInt | Callable[[AnyInputT], FloatInt] = ...,
+    huge: ALLOWED_T | RAISE_T | FloatInt | Callable[[AnyInputT], FloatInt] = ...,
+    tiny: ALLOWED_T | RAISE_T | FloatInt | Callable[[AnyInputT], FloatInt] = ...,
     on_fail: RAISE_T | FloatInt | Callable[[AnyInputT], FloatInt],
     on_type_error: RAISE_T | FloatInt | Callable[[AnyInputT], FloatInt] = ...,
     coerce: bool = ...,
@@ -150,6 +168,8 @@ def try_real(
     *,
     inf: Any = ...,
     nan: Any = ...,
+    huge: Any = ...,
+    tiny: Any = ...,
     on_fail: Any = ...,
     on_type_error: Any = ...,
     coerce: bool = ...,
@@ -164,6 +184,8 @@ def try_real(
     *,
     inf: ALLOWED_T | RAISE_T | FloatInt | Callable[[StrInputT], FloatInt] = ...,
     nan: ALLOWED_T | RAISE_T | FloatInt | Callable[[StrInputT], FloatInt] = ...,
+    huge: ALLOWED_T | RAISE_T | FloatInt | Callable[[StrInputT], FloatInt] = ...,
+    tiny: ALLOWED_T | RAISE_T | FloatInt | Callable[[StrInputT], FloatInt] = ...,
     on_fail: RAISE_T | FloatInt | Callable[[StrInputT], FloatInt],
     on_type_error: Any = ...,
     coerce: bool = ...,
@@ -181,6 +203,14 @@ def try_real(
     | StrInputT
     | Callable[[StrInputT], FloatInt | StrInputT] = ...,
     nan: TrySelectorsType
+    | FloatInt
+    | StrInputT
+    | Callable[[StrInputT], FloatInt | StrInputT] = ...,
+    huge: TrySelectorsType
+    | FloatInt
+    | StrInputT
+    | Callable[[StrInputT], FloatInt | StrInputT] = ...,
+    tiny: TrySelectorsType
     | FloatInt
     | StrInputT
     | Callable[[StrInputT], FloatInt | StrInputT] = ...,
@@ -198,6 +228,8 @@ def try_real(
     *,
     inf: ALLOWED_T | RAISE_T | FloatInt | Callable[[AnyInputT], FloatInt] = ...,
     nan: ALLOWED_T | RAISE_T | FloatInt | Callable[[AnyInputT], FloatInt] = ...,
+    huge: ALLOWED_T | RAISE_T | FloatInt | Callable[[AnyInputT], FloatInt] = ...,
+    tiny: ALLOWED_T | RAISE_T | FloatInt | Callable[[AnyInputT], FloatInt] = ...,
     on_fail: RAISE_T | FloatInt | Callable[[AnyInputT], FloatInt],
     on_type_error: RAISE_T | FloatInt | Callable[[AnyInputT], FloatInt] = ...,
     coerce: bool = ...,
@@ -212,6 +244,8 @@ def try_real(
     *,
     inf: Any = ...,
     nan: Any = ...,
+    huge: Any = ...,
+    tiny: Any = ...,
     on_fail: Any = ...,
     on_type_error: Any = ...,
     coerce: bool = ...,
@@ -226,6 +260,8 @@ def try_real(
     *,
     inf: ALLOWED_T | RAISE_T | FloatInt | Callable[[StrInputT], FloatInt] = ...,
     nan: ALLOWED_T | RAISE_T | FloatInt | Callable[[StrInputT], FloatInt] = ...,
+    huge: ALLOWED_T | RAISE_T | FloatInt | Callable[[StrInputT], FloatInt] = ...,
+    tiny: ALLOWED_T | RAISE_T | FloatInt | Callable[[StrInputT], FloatInt] = ...,
     on_fail: RAISE_T | FloatInt | Callable[[StrInputT], FloatInt],
     on_type_error: Any = ...,
     coerce: bool = ...,
@@ -246,6 +282,14 @@ def try_real(
     | FloatInt
     | StrInputT
     | Callable[[StrInputT], FloatInt | StrInputT] = ...,
+    huge: TrySelectorsType
+    | FloatInt
+    | StrInputT
+    | Callable[[StrInputT], FloatInt | StrInputT] = ...,
+    tiny: TrySelectorsType
+    | FloatInt
+    | StrInputT
+    | Callable[[StrInputT], FloatInt | StrInputT] = ...,
     on_fail: INPUT_T | StrInputT | Callable[[StrInputT], StrInputT] = ...,
     on_type_error: Any = ...,
     coerce: bool = ...,
@@ -260,6 +304,8 @@ def try_real(
     *,
     inf: ALLOWED_T | RAISE_T | FloatInt | Callable[[AnyInputT], FloatInt] = ...,
     nan: ALLOWED_T | RAISE_T | FloatInt | Callable[[AnyInputT], FloatInt] = ...,
+    huge: ALLOWED_T | RAISE_T | FloatInt | Callable[[AnyInputT], FloatInt] = ...,
+    tiny: ALLOWED_T | RAISE_T | FloatInt | Callable[[AnyInputT], FloatInt] = ...,
     on_fail: RAISE_T | FloatInt | Callable[[AnyInputT], FloatInt],
     on_type_error: RAISE_T | FloatInt | Callable[[AnyInputT], FloatInt] = ...,
     coerce: bool = ...,
@@ -274,6 +320,8 @@ def try_real(
     *,
     inf: Any = ...,
     nan: Any = ...,
+    huge: Any = ...,
+    tiny: Any = ...,
     on_fail: Any = ...,
     on_type_error: Any = ...,
     coerce: bool = ...,
@@ -290,6 +338,8 @@ def try_float(
     *,
     inf: TrySelectorsType | pyfloat | Callable[[NumInputT], pyfloat] = ...,
     nan: TrySelectorsType | pyfloat | Callable[[NumInputT], pyfloat] = ...,
+    huge: Any = ...,
+    tiny: Any = ...,
     on_fail: Any = ...,
     on_type_error: Any = ...,
     allow_underscores: bool = ...,
@@ -302,6 +352,8 @@ def try_float(
     *,
     inf: ALLOWED_T | RAISE_T | pyfloat | Callable[[StrInputT], pyfloat] = ...,
     nan: ALLOWED_T | RAISE_T | pyfloat | Callable[[StrInputT], pyfloat] = ...,
+    huge: ALLOWED_T | RAISE_T | pyfloat | Callable[[StrInputT], pyfloat] = ...,
+    tiny: ALLOWED_T | RAISE_T | pyfloat | Callable[[StrInputT], pyfloat] = ...,
     on_fail: RAISE_T | pyfloat | Callable[[StrInputT], pyfloat],
     on_type_error: Any = ...,
     allow_underscores: bool = ...,
@@ -317,6 +369,14 @@ def try_float(
     | StrInputT
     | Callable[[StrInputT], pyfloat | StrInputT] = ...,
     nan: TrySelectorsType
+    | pyfloat
+    | StrInputT
+    | Callable[[StrInputT], pyfloat | StrInputT] = ...,
+    huge: TrySelectorsType
+    | pyfloat
+    | StrInputT
+    | Callable[[StrInputT], pyfloat | StrInputT] = ...,
+    tiny: TrySelectorsType
     | pyfloat
     | StrInputT
     | Callable[[StrInputT], pyfloat | StrInputT] = ...,
@@ -332,6 +392,8 @@ def try_float(
     *,
     inf: ALLOWED_T | RAISE_T | pyfloat | Callable[[AnyInputT], pyfloat] = ...,
     nan: ALLOWED_T | RAISE_T | pyfloat | Callable[[AnyInputT], pyfloat] = ...,
+    huge: ALLOWED_T | RAISE_T | pyfloat | Callable[[AnyInputT], pyfloat] = ...,
+    tiny: ALLOWED_T | RAISE_T | pyfloat | Callable[[AnyInputT], pyfloat] = ...,
     on_fail: RAISE_T | pyfloat | Callable[[AnyInputT], pyfloat],
     on_type_error: RAISE_T | pyfloat | Callable[[AnyInputT], pyfloat] = ...,
     allow_underscores: bool = ...,
@@ -344,6 +406,8 @@ def try_float(
     *,
     inf: Any = ...,
     nan: Any = ...,
+    huge: Any = ...,
+    tiny: Any = ...,
     on_fail: Any = ...,
     on_type_error: Any = ...,
     allow_underscores: bool = ...,
@@ -356,6 +420,8 @@ def try_float(
     *,
     inf: ALLOWED_T | RAISE_T | pyfloat | Callable[[StrInputT], pyfloat] = ...,
     nan: ALLOWED_T | RAISE_T | pyfloat | Callable[[StrInputT], pyfloat] = ...,
+    huge: ALLOWED_T | RAISE_T | pyfloat | Callable[[StrInputT], pyfloat] = ...,
+    tiny: ALLOWED_T | RAISE_T | pyfloat | Callable[[StrInputT], pyfloat] = ...,
     on_fail: RAISE_T | pyfloat | Callable[[StrInputT], pyfloat],
     on_type_error: Any = ...,
     allow_underscores: bool = ...,
@@ -371,6 +437,14 @@ def try_float(
     | StrInputT
     | Callable[[StrInputT], pyfloat | StrInputT] = ...,
     nan: TrySelectorsType
+    | pyfloat
+    | StrInputT
+    | Callable[[StrInputT], pyfloat | StrInputT] = ...,
+    huge: TrySelectorsType
+    | pyfloat
+    | StrInputT
+    | Callable[[StrInputT], pyfloat | StrInputT] = ...,
+    tiny: TrySelectorsType
     | pyfloat
     | StrInputT
     | Callable[[StrInputT], pyfloat | StrInputT] = ...,
@@ -386,6 +460,8 @@ def try_float(
     *,
     inf: ALLOWED_T | RAISE_T | pyfloat | Callable[[AnyInputT], pyfloat] = ...,
     nan: ALLOWED_T | RAISE_T | pyfloat | Callable[[AnyInputT], pyfloat] = ...,
+    huge: ALLOWED_T | RAISE_T | pyfloat | Callable[[AnyInputT], pyfloat] = ...,
+    tiny: ALLOWED_T | RAISE_T | pyfloat | Callable[[AnyInputT], pyfloat] = ...,
     on_fail: RAISE_T | pyfloat | Callable[[AnyInputT], pyfloat],
     on_type_error: RAISE_T | pyfloat | Callable[[AnyInputT], pyfloat] = ...,
     allow_underscores: bool = ...,
@@ -398,6 +474,8 @@ def try_float(
     *,
     inf: Any = ...,
     nan: Any = ...,
+    huge: Any = ...,
+    tiny: Any = ...,
     on_fail: Any = ...,
     on_type_error: Any = ...,
     allow_underscores: bool = ...,
@@ -410,6 +488,8 @@ def try_float(
     *,
     inf: ALLOWED_T | RAISE_T | pyfloat | Callable[[StrInputT], pyfloat] = ...,
     nan: ALLOWED_T | RAISE_T | pyfloat | Callable[[StrInputT], pyfloat] = ...,
+    huge: ALLOWED_T | RAISE_T | pyfloat | Callable[[StrInputT], pyfloat] = ...,
+    tiny: ALLOWED_T | RAISE_T | pyfloat | Callable[[StrInputT], pyfloat] = ...,
     on_fail: RAISE_T | pyfloat | Callable[[StrInputT], pyfloat],
     on_type_error: Any = ...,
     allow_underscores: bool = ...,
@@ -428,6 +508,14 @@ def try_float(
     | pyfloat
     | StrInputT
     | Callable[[StrInputT], pyfloat | StrInputT] = ...,
+    huge: TrySelectorsType
+    | pyfloat
+    | StrInputT
+    | Callable[[StrInputT], pyfloat | StrInputT] = ...,
+    tiny: TrySelectorsType
+    | pyfloat
+    | StrInputT
+    | Callable[[StrInputT], pyfloat | StrInputT] = ...,
     on_fail: INPUT_T | StrInputT | Callable[[StrInputT], StrInputT] = ...,
     on_type_error: Any = ...,
     allow_underscores: bool = ...,
@@ -440,6 +528,8 @@ def try_float(
     *,
     inf: ALLOWED_T | RAISE_T | pyfloat | Callable[[AnyInputT], pyfloat] = ...,
     nan: ALLOWED_T | RAISE_T | pyfloat | Callable[[AnyInputT], pyfloat] = ...,
+    huge: ALLOWED_T | RAISE_T | pyfloat | Callable[[AnyInputT], pyfloat] = ...,
+    tiny: ALLOWED_T | RAISE_T | pyfloat | Callable[[AnyInputT], pyfloat] = ...,
     on_fail: RAISE_T | pyfloat | Callable[[AnyInputT], pyfloat],
     on_type_error: RAISE_T | pyfloat | Callable[[AnyInputT], pyfloat] = ...,
     allow_underscores: bool = ...,
@@ -452,6 +542,8 @@ def try_float(
     *,
     inf: Any = ...,
     nan: Any = ...,
+    huge: Any = ...,
+    tiny: Any = ...,
     on_fail: Any = ...,
     on_type_error: Any = ...,
     allow_underscores: bool = ...,

@@ -109,6 +109,12 @@ def try_array(  # noqa: D417
         Control how NaN is interpreted/handled. Behavior matches that of
         `inf` except it is for the string \"nan\" and the value NaN.
         Ignored if the *dtype* is integral.
+    huge : optional
+        Control how finite values that overflow to infinity are handled.
+        Behavior matches that of ``inf``. Ignored if the *dtype* is integral.
+    tiny : optional
+        Control how nonzero values that underflow to zero are handled.
+        Behavior matches that of ``inf``. Ignored if the *dtype* is integral.
     on_fail : optional
         Control what happens when an input string cannot be converted to a *float*.
         The default is *RAISE* to indicate a *ValueError* should be raised, a
@@ -161,8 +167,9 @@ def try_array(  # noqa: D417
     RuntimeError
         If ``output`` is not *None* but *numpy* is not installed.
     TypeError
-        If the value (or return value of the callable) given to `inf,` `nan`,
-        ``on_fail``, ``on_overflow``, or ``on_type_error`` is not a float or int.
+        If the value (or return value of the callable) given to `inf`, `nan`,
+        `huge`, `tiny`, ``on_fail``, ``on_overflow``, or ``on_type_error`` is not
+        a float or int.
     OverflowError
         If the *dtype* is integral and the value (or return value of the
         callable) given to ``on_fail``, ``on_overflow``, or ``on_type_error`` cannot
@@ -178,6 +185,8 @@ def try_array(  # noqa: D417
         >>> import numpy as np
         >>> try_array(["5", "3", "8"])
         array([5., 3., 8.])
+        >>> try_array(["1e1000", "1e-1000"], huge=12.0, tiny=13.0)
+        array([12., 13.])
         >>> output = np.empty(3, dtype=np.int32)
         >>> try_array(["5", "3", "8"], output=output)
         >>> np.array_equal(output, np.array([5, 3, 8], dtype=np.int32))

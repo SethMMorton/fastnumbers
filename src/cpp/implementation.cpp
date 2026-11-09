@@ -106,7 +106,7 @@ Payload Implementation::collect_payload(PyObject* obj) const noexcept(false)
     Buffer buffer;
 
     // extract_parser() is responsible for taking a python object
-    // and returning the Parser object best suited to parser the object's data.
+    // and returning the Parser object best suited to parse the object's data.
     // std:visit is used to obtain the payload data no matter which parser was
     // returned.
     return std::visit(
@@ -199,7 +199,7 @@ void Implementation::validate_not_disallow(const PyObject* selector) const noexc
         || selector == Selectors::STRING_ONLY || selector == Selectors::NUMBER_ONLY;
     if (bad) {
         throw fastnumbers_exception(
-            "'inf' and 'nan' cannot be fastnumbers.DISALLOWED, "
+            "'inf', 'nan', 'huge' and 'tiny' cannot be fastnumbers.DISALLOWED, "
             "fastnumbers.STRING_ONLY, or fastnumbers.NUMBER_ONLY"
         );
     }
@@ -383,6 +383,12 @@ struct ArrayImpl {
     /// The action to take if NaN is found
     PyObject* m_nan;
 
+    /// The action to take if a float overflows to infinity
+    PyObject* m_huge;
+
+    /// The action to take if a float underflows to zero
+    PyObject* m_tiny;
+
     /// The action to take if input is invalid
     PyObject* m_on_fail;
 
@@ -417,6 +423,8 @@ struct ArrayImpl {
         CTypeExtractor<T> extractor(options);
         extractor.set_inf_replacement(m_inf);
         extractor.set_nan_replacement(m_nan);
+        extractor.set_huge_replacement(m_huge);
+        extractor.set_tiny_replacement(m_tiny);
         extractor.set_fail_replacement(m_on_fail);
         extractor.set_overflow_replacement(m_on_overflow);
         extractor.set_type_error_replacement(m_on_type_error);
@@ -470,7 +478,8 @@ validate_not_disallow_str_only_num_only_input(const PyObject* selector) noexcept
         || selector == Selectors::INPUT || selector == Selectors::RAISE;
     if (bad) {
         throw fastnumbers_exception(
-            "values for 'inf' and 'nan' cannot be fastnumbers.DISALLOWED, "
+            "values for 'inf', 'nan', 'huge', and 'tiny' cannot be "
+            "fastnumbers.DISALLOWED, "
             "fastnumbers.NUMBER_ONLY, fastnumbers.STRING_ONLY, fastnumbers.INPUT "
             "or fastnumbers.RAISE"
         );
@@ -483,6 +492,8 @@ void array_impl(
     PyObject* output,
     PyObject* inf,
     PyObject* nan,
+    PyObject* huge,
+    PyObject* tiny,
     PyObject* on_fail,
     PyObject* on_overflow,
     PyObject* on_type_error,
@@ -494,6 +505,8 @@ void array_impl(
     // Ensure the given parameters are valid.
     validate_not_disallow_str_only_num_only_input(inf);
     validate_not_disallow_str_only_num_only_input(nan);
+    validate_not_disallow_str_only_num_only_input(huge);
+    validate_not_disallow_str_only_num_only_input(tiny);
     validate_not_allow_disallow_str_only_num_only_input(on_fail);
     validate_not_allow_disallow_str_only_num_only_input(on_overflow);
     validate_not_allow_disallow_str_only_num_only_input(on_type_error);
@@ -513,6 +526,8 @@ void array_impl(
         buf,
         inf,
         nan,
+        huge,
+        tiny,
         on_fail,
         on_overflow,
         on_type_error,

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <climits>
+#include <cmath>
 
 #include <Python.h>
 
@@ -234,6 +235,18 @@ private:
         return is_negative ? ActionType::NEG_NAN_ACTION : ActionType::NAN_ACTION;
     }
 
+    /// Return the correct action if a tiny value was found
+    static ActionType tiny_action(const bool is_negative) noexcept
+    {
+        return is_negative ? ActionType::NEG_TINY_ACTION : ActionType::TINY_ACTION;
+    }
+
+    /// Return the correct action if a huge value was found
+    static ActionType huge_action(const bool is_negative) noexcept
+    {
+        return is_negative ? ActionType::NEG_HUGE_ACTION : ActionType::HUGE_ACTION;
+    }
+
     /// Helper to properly respond to NaN and infinity
     ActionType handle_nan_and_inf() noexcept
     {
@@ -257,15 +270,24 @@ private:
 
                 // For errors, convert from "raw" errors to "action" errors
                 [ntype](const ErrorType err) -> Payload {
-                    // NOTE: We explicitly are not handling ErrorType:OVERFLOW_
+                    // NOTE: We explicitly are not handling ErrorType:INT_OVERFLOW
                     // because it cannot be returned in the PyObject* code path.
-                    if (err == ErrorType::BAD_VALUE) {
+                    switch (err) {
+                    case ErrorType::BAD_VALUE:
                         if (ntype == UserType::FLOAT || ntype == UserType::REAL) {
                             return ActionType::ERROR_INVALID_FLOAT;
                         } else {
                             return ActionType::ERROR_INVALID_INT;
                         }
-                    } else {
+                    case ErrorType::POS_HUGE:
+                        return ActionType::HUGE_ACTION;
+                    case ErrorType::NEG_HUGE:
+                        return ActionType::NEG_HUGE_ACTION;
+                    case ErrorType::POS_TINY:
+                        return ActionType::TINY_ACTION;
+                    case ErrorType::NEG_TINY:
+                        return ActionType::NEG_TINY_ACTION;
+                    default:
                         return typed_error(ntype);
                     }
                 },

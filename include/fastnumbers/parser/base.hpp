@@ -192,7 +192,7 @@ protected:
         if constexpr (std::is_signed_v<T1> == std::is_signed_v<T2>) {
             if constexpr (t1_max < t2_max || t1_min > t2_min) {
                 if (value < t1_min || value > t1_max) {
-                    return ErrorType::OVERFLOW_;
+                    return ErrorType::INT_OVERFLOW;
                 }
             }
         } else { // one is signed, the other is not
@@ -207,7 +207,7 @@ protected:
                         // This likely will never happen based on the fact that only
                         // unicode digits will pass through this branch, and those seem
                         // to only range from 0 to 9.
-                        return ErrorType::OVERFLOW_;
+                        return ErrorType::INT_OVERFLOW;
                     }
                 }
             }

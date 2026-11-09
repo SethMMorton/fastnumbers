@@ -50,6 +50,8 @@ class TryReal(Protocol):
         *,
         inf: Any = ...,
         nan: Any = ...,
+        huge: Any = ...,
+        tiny: Any = ...,
         on_fail: Any = ...,
         on_type_error: Any = ...,
         coerce: bool = ...,
@@ -66,6 +68,8 @@ class TryFloat(Protocol):
         *,
         inf: Any = ...,
         nan: Any = ...,
+        huge: Any = ...,
+        tiny: Any = ...,
         on_fail: Any = ...,
         on_type_error: Any = ...,
         allow_underscores: bool = ...,
@@ -566,26 +570,30 @@ class TestSelectors:
     funcs = ["try_real", "try_float"]
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
+    @parametrize("option", ["inf", "nan", "huge", "tiny"])
     @parametrize(
-        "inf",
+        "selector",
         [fastnumbers.DISALLOWED, fastnumbers.STRING_ONLY, fastnumbers.NUMBER_ONLY],
     )
-    def test_selectors_are_rejected_when_invalid_inf_conv(
-        self, func: TryReal | TryFloat, inf: object
+    def test_selectors_are_rejected_when_invalid(
+        self,
+        func: TryReal | TryFloat,
+        option: str,
+        selector: object,
     ) -> None:
-        with pytest.raises(ValueError, match="'inf' and 'nan' cannot be"):
-            func("5", inf=inf)
-
-    @parametrize("func", get_funcs(funcs), ids=funcs)
-    @parametrize(
-        "nan",
-        [fastnumbers.DISALLOWED, fastnumbers.STRING_ONLY, fastnumbers.NUMBER_ONLY],
-    )
-    def test_selectors_are_rejected_when_invalid_nan_conv(
-        self, func: TryReal | TryFloat, nan: object
-    ) -> None:
-        with pytest.raises(ValueError, match="'inf' and 'nan' cannot be"):
-            func("5", nan=nan)
+        msg = "'inf', 'nan', 'huge' and 'tiny' cannot"
+        if option == "inf":
+            with pytest.raises(ValueError, match=msg):
+                func("5", inf=selector)
+        elif option == "nan":
+            with pytest.raises(ValueError, match=msg):
+                func("5", nan=selector)
+        elif option == "huge":
+            with pytest.raises(ValueError, match=msg):
+                func("5", huge=selector)
+        else:
+            with pytest.raises(ValueError, match=msg):
+                func("5", tiny=selector)
 
     funcs = ["check_real", "check_float"]
 
@@ -934,6 +942,73 @@ class TestErrorHandlingConversionFunctionsSuccessful:
         with pytest.raises(ValueError):
             func("inf", inf=fastnumbers.RAISE)
         assert func("inf", inf=lambda _: "hello") == "hello"
+
+    # Extreme value handling - huge and tiny floats and huge ints
+
+    funcs = ["try_real_coerce_false", "try_float"]
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    @parametrize("x", ["1e-1000", "-1e-1000"])
+    def test_given_tiny_string_returns_zero(
+        self, func: TryReal | TryFloat, x: str
+    ) -> None:
+        assert func(x) == 0.0
+        assert func(x, tiny=fastnumbers.ALLOWED) == 0.0  # default
+        is_negative = x[0] == "-"
+        value = -1.0 if is_negative else 1.0
+        assert math.copysign(1.0, func(x)) == value
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    @parametrize("x", ["1e-1000", "-1e-1000"])
+    def test_with_tiny_given_tiny_string_returns_sub_value(
+        self, func: TryReal | TryFloat, x: str
+    ) -> None:
+        assert func(x, tiny=1.0) == 1.0
+        assert func(x, tiny=fastnumbers.INPUT) == x
+        with pytest.raises(ValueError):
+            func(x, tiny=fastnumbers.RAISE)
+        assert func(x, tiny=lambda _: "hello") == "hello"
+        assert func(x, tiny=decimal.Decimal) == decimal.Decimal(x)
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    def test_given_non_tiny_does_not_trigger_sub(
+        self, func: TryReal | TryFloat
+    ) -> None:
+        assert func("0e-1000", tiny=13.0) == 0.0
+        assert func("-0e-1000", tiny=13.0) == -0.0
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    @parametrize("x", ["1e1000", "-1e1000"])
+    def test_given_huge_string_returns_infinity(
+        self, func: TryReal | TryFloat, x: str
+    ) -> None:
+        assert math.isinf(func(x))
+        assert math.isinf(func(x, huge=fastnumbers.ALLOWED))  # default
+        is_negative = x[0] == "-"
+        value = -1.0 if is_negative else 1.0
+        assert math.copysign(1.0, func(x)) == value
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    @parametrize("x", ["1e1000", "-1e1000"])
+    def test_with_huge_given_huge_string_returns_sub_value(
+        self, func: TryReal | TryFloat, x: str
+    ) -> None:
+        assert func(x, huge=0.0) == 0.0
+        assert func(x, huge=fastnumbers.INPUT) == x
+        with pytest.raises(ValueError):
+            func(x, huge=fastnumbers.RAISE)
+        assert func(x, huge=lambda _: "hello") == "hello"
+        assert func(x, huge=decimal.Decimal) == decimal.Decimal(x)
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    def test_inf_and_huge_are_not_the_same(self, func: TryReal | TryFloat) -> None:
+        assert func("inf", inf=10.0, huge=12.0) == 10.0
+        assert func("1e1000", inf=10.0, huge=12.0) == 12.0
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    def test_inf_nan_tiny_huge_ignored_for_normal_input(self, func: TryReal | TryFloat) -> None:
+        assert func("1.5", inf=0, nan=1, tiny=2, huge=3) == 1.5
+        assert func(1.5, inf=0, nan=1, tiny=2, huge=3) == 1.5
 
     # Float handling - both actual float input and strings containing floats.
 

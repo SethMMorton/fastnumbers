@@ -116,7 +116,7 @@ public:
         if (error) {
             return ErrorType::BAD_VALUE;
         } else if (overflow) {
-            return ErrorType::OVERFLOW_;
+            return ErrorType::INT_OVERFLOW;
         }
 
         // If here, we can just return the result
@@ -134,13 +134,24 @@ public:
     RawPayload<T> as_number() const noexcept(false)
     {
         bool error;
-        T result = parse_float<T>(signed_start(), end(), error);
+        bool overflow;
+        T result = parse_float<T>(signed_start(), end(), error, overflow);
 
         // If an error occured because of underscores, remove them and re-parse
-        if (error && has_valid_underscores()) {
+        if (!overflow && error && has_valid_underscores()) {
             Buffer buffer(signed_start(), signed_len());
             buffer.remove_valid_underscores();
-            result = parse_float<T>(buffer.start(), buffer.end(), error);
+            result = parse_float<T>(buffer.start(), buffer.end(), error, overflow);
+        }
+
+        // If there is an overflow then report the type of overflow.
+        if (overflow) {
+            bool negative = std::signbit(result);
+            if (std::isinf(result)) {
+                return negative ? ErrorType::NEG_HUGE : ErrorType::POS_HUGE;
+            } else {
+                return negative ? ErrorType::NEG_TINY : ErrorType::POS_TINY;
+            }
         }
 
         // If there is still an error then it is real
