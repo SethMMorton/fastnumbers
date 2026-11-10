@@ -112,6 +112,33 @@ public:
         }
     }
 
+    /// Remove any leading zeros.
+    void remove_leading_zeros() noexcept
+    {
+        // To remove the leading zeros, first move past a possible negative sign,
+        // then leading zeros. If the there was a negative sign, we
+        // place it in the position before the first digit after the zeros.
+        // Then, the internal buffer pointer is set to point to that new position.
+        const bool is_signed = *m_buffer == '-';
+        char* tracker = m_buffer;
+        std::size_t len = m_len;
+        if (is_signed) {
+            tracker += 1;
+            len -= 1;
+        }
+        while (*tracker == '0' && len > 1) {
+            tracker += 1;
+            len -= 1;
+        }
+        if (is_signed) {
+            tracker -= 1;
+            *tracker = '-';
+            len += 1;
+        }
+        m_buffer = tracker;
+        m_len = len;
+    }
+
     /// Mark the first '.', 'e', or 'E' as '\0'.
     void mark_integer_end() noexcept
     {

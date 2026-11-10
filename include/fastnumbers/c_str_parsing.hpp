@@ -339,13 +339,13 @@ constexpr inline void consume_digits(const char*& str, const char* end) noexcept
  */
 inline void consume_digits(const char*& str, const std::size_t len) noexcept
 {
-    // Attempt to read eight characters at a time to determine
+    // Attempt to read four characters at a time to determine
     // if they are digits. Loop over the character array in steps
-    // of eight. Stop processing if not all eight characters are digits.
-    const std::size_t number_of_eights = len / 8;
-    for (std::size_t i = 0; i < number_of_eights; ++i) {
-        if (fast_float::is_made_of_eight_digits_fast(fast_float::read8_to_u64(str))) {
-            str += 8;
+    // of four. Stop processing if not all four characters are digits.
+    const std::size_t number_of_fours = len / 4;
+    for (std::size_t i = 0; i < number_of_fours; ++i) {
+        if (fast_float::is_made_of_four_digits_fast(fast_float::read4_to_u32(str))) {
+            str += 4;
         } else {
             break;
         }
@@ -388,6 +388,14 @@ constexpr inline bool is_base_prefix(const char c, const int base) noexcept
 constexpr inline bool has_base_prefix(const char* str, const std::size_t len) noexcept
 {
     return len > 2 && str[0] == '0' && is_base_prefix(str[1]);
+}
+
+/**
+ * \brief Determine if a string begins with leading zeros
+ */
+constexpr inline bool has_leading_zeros(const char* str, const std::size_t len) noexcept
+{
+    return len > 2 && str[0] == '0';
 }
 
 /**
@@ -561,24 +569,14 @@ constexpr inline uint8_t overflow_cutoff() noexcept
  * \param base The base to assume when checking an integer, 0 is "guess".
  * \param error Flag to indicate if there was a parsing error
  * \param overflow Flag to indicate if the string was long enough to overflow
- * \param always_convert
  */
 template <typename T, typename std::enable_if_t<std::is_integral_v<T>, bool> = true>
 inline T parse_int(
-    const char* str,
-    const char* end,
-    int base,
-    bool& error,
-    bool& overflow,
-    bool always_convert = false
+    const char* str, const char* end, int base, bool& error, bool& overflow
 ) noexcept
 {
-    // Remember if we are negative.
-    const bool is_negative = *str == '-';
-    const std::size_t negative_offset = static_cast<std::size_t>(is_negative);
-    str += negative_offset;
-
     // For unsigned values that are negative, quit now with an overflow error.
+    const bool is_negative = *str == '-';
     if constexpr (std::is_unsigned_v<T>) {
         if (is_negative) {
             overflow = true;
@@ -587,90 +585,13 @@ inline T parse_int(
         }
     }
 
-    // The length of the string will be useful below.
-    const std::size_t len = static_cast<std::size_t>(end - str);
-
-    // If the base needs to be guessed, do so now and get it over with.
-    if (base == 0) {
-        base = detect_base(str, end);
-    }
-
-    // Negative bases are illegal. So is zero-length.
-    if (base < 0 || len == 0) {
-        overflow = false;
-        error = true;
-        return static_cast<T>(0);
-    }
-
-    // We use our own method for base-10 because we can omit some overflow
-    // checking and get faster results.
-    //
-    // We just assume overflow if the length of the string is over a certain value.
-    overflow = len > static_cast<std::size_t>(overflow_cutoff<T>());
-
-    // Use std::from_chars for all but base-10.
-    if (base != 10 || (overflow && always_convert)) {
-        // Skip leading characters for non-base 10 ints.
-        // If we did not have to do that, replace a '-' if we had one.
-        bool had_base_prefix = false;
-        if (len > 1 && str[0] == '0' && is_base_prefix(str[1], base)) {
-            str += 2;
-            had_base_prefix = true;
-        } else {
-            str -= negative_offset;
-        }
-
-        // Use a very fast and accurate string to integer parser
-        // that will report back if there was an overflow (which
-        // we propagete back to the user).
-        T value = static_cast<T>(0);
-        std::from_chars_result res = std::from_chars(str, end, value, base);
-        error = res.ptr != end || res.ec == std::errc::invalid_argument;
-        overflow = res.ec == std::errc::result_out_of_range;
-        if constexpr (std::is_signed_v<T>) {
-            return had_base_prefix && is_negative ? -value : value;
-        } else {
-            return value;
-        }
-    }
-
-    // If an overflow is going to happen, just evaluate that this looks like
-    // an integer. Otherwise, actually calculate the value contained in the string.
-    T value = static_cast<T>(0);
-    if (overflow) {
-        consume_digits(str, len);
-    } else {
-        // Attempt to read eight characters at a time and parse as digits.
-        // Loop over the character array in steps of eight. Stop processing
-        // if not all eight characters are digits.
-        if constexpr (overflow_cutoff<T>() > 8) {
-            const std::size_t number_of_eights = len / 8;
-            for (std::size_t i = 0; i < number_of_eights; ++i) {
-                if (fast_float::is_made_of_eight_digits_fast(
-                        fast_float::read4_to_u32(str)
-                    )) {
-                    value = value * 100000000
-                        + fast_float::parse_eight_digits_unrolled(str);
-                    str += 8;
-                } else {
-                    break;
-                }
-            }
-        }
-
-        // Convert digits the remaining digits one-at-a-time.
-        int8_t this_char_as_digit = 0;
-        while (str != end && (this_char_as_digit = to_digit<int8_t>(*str)) >= 0) {
-            value = value * 10 + this_char_as_digit;
-            str += 1;
-        }
-    }
-    error = str != end;
-    if constexpr (std::is_signed_v<T>) {
-        return is_negative ? -value : value;
-    } else {
-        return value;
-    }
+    // Use a very fast and accurate string-to-integer point parser
+    T value;
+    const fast_float::from_chars_result res
+        = fast_float::from_chars(str, end, value, base);
+    error = res.ptr != end || res.ec == std::errc::invalid_argument;
+    overflow = res.ec == std::errc::result_out_of_range;
+    return value;
 }
 
 /**
@@ -682,6 +603,7 @@ inline T parse_int(
  * \param str The string to parse, assumed to be non-NULL
  * \param end The end of the string being checked
  * \param error Flag to indicate if there was a parsing error
+ * \param overflow Flag to indicate if there was an overflow
  */
 template <
     typename T,
@@ -692,7 +614,7 @@ parse_float(const char* str, const char* end, bool& error, bool& overflow) noexc
     // Use a very fast and accurate string-to-floating point parser
     T value;
     const fast_float::from_chars_result res = fast_float::from_chars(str, end, value);
-    error = !(res.ptr == end && res.ec == std::errc());
+    error = res.ptr != end || res.ec == std::errc::invalid_argument;
     overflow = res.ec == std::errc::result_out_of_range;
     return value;
 }

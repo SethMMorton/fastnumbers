@@ -84,19 +84,19 @@ public:
     {
         bool error;
         bool overflow;
-        constexpr bool always_convert = true;
-        T result = parse_int<T>(
-            signed_start(), end(), options().get_base(), error, overflow, always_convert
-        );
+        int base = options().get_base();
+        T result = parse_int<T>(signed_start(), end(), base, error, overflow);
 
-        // If an error occured because of underscores or a pesky sign and base prefix
-        // combo, remove them and re-parse
+        // If an error occured because of underscores or a base prefix
+        // or leading zeros, remove them and re-parse.
         const bool underscore_error = error && has_valid_underscores();
-        const bool prefix_overflow = overflow && has_base_prefix(m_start, m_str_len);
-        if (underscore_error || prefix_overflow) {
+        const bool is_based = has_base_prefix(m_start, m_str_len);
+        const bool leading_zeros = has_leading_zeros(m_start, m_str_len);
+        if (underscore_error || base == 0 || is_based || leading_zeros) {
             Buffer buffer(signed_start(), signed_len());
-            buffer.remove_valid_underscores(options().get_base() != 10);
-            int base = options().get_base();
+            if (underscore_error) {
+                buffer.remove_valid_underscores(base != 10);
+            }
             if (base == 0) {
                 base = detect_base(buffer.start(), buffer.end());
             }
@@ -106,9 +106,8 @@ public:
             if (base != 10) {
                 buffer.remove_base_prefix();
             }
-            result = parse_int<T>(
-                buffer.start(), buffer.end(), base, error, overflow, always_convert
-            );
+            buffer.remove_leading_zeros();
+            result = parse_int<T>(buffer.start(), buffer.end(), base, error, overflow);
         }
 
         // If there is still an error then it is real
@@ -137,8 +136,8 @@ public:
         bool overflow;
         T result = parse_float<T>(signed_start(), end(), error, overflow);
 
-        // If an error occured because of underscores, remove them and re-parse
-        if (!overflow && error && has_valid_underscores()) {
+        // If an error occured because of underscores, remove them and re-parse.
+        if (error && has_valid_underscores()) {
             Buffer buffer(signed_start(), signed_len());
             buffer.remove_valid_underscores();
             result = parse_float<T>(buffer.start(), buffer.end(), error, overflow);

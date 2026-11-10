@@ -1455,6 +1455,7 @@ class TestTryInt:
             actual = base_n(x, base)
             if len(repr(x)) < 30 and isinstance(actual, int):
                 assert fastnumbers.try_int(base_n(x, base), base=base) == x
+        assert fastnumbers.try_int(str(x), base=0) == x
         assert fastnumbers.try_int(bin(x), base=2) == x
         assert fastnumbers.try_int(bin(x), base=0) == x
         assert fastnumbers.try_int(oct(x), base=8) == x

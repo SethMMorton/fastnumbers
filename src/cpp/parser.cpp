@@ -335,46 +335,30 @@ CharacterParser::CharacterParser(
 
 RawPayload<PyObject*> CharacterParser::as_pyint() const noexcept(false)
 {
-    // We use the fast path method even if the result overflows,
-    // so that we can determine if the integer was at least valid.
-    // If it was valid but overflowed, we use Python's parser, otherwise
-    // return an error.
-    // The only thing special handling we need is underscores or base prefixes
-    // with negative signs that caused overflow.
-    bool error;
-    bool overflow;
-    int64_t result = parse_int<int64_t>(
-        signed_start(), end(), options().get_base(), error, overflow
-    );
-    const bool underscore_error = error && has_valid_underscores();
-    const bool prefix_overflow = overflow && has_base_prefix(m_start, m_str_len);
-    if (underscore_error || prefix_overflow) {
-        Buffer buffer(signed_start(), signed_len());
-        buffer.remove_valid_underscores(options().get_base() != 10);
-        int base = options().get_base();
-        if (base == 0) {
-            base = detect_base(buffer.start(), buffer.end());
-        }
-        // A "0b"/"0o"/"0x" prefix is only valid for a non-decimal base; at base 10
-        // it is invalid input, so leave it in place to let the re-parse reject it
-        // (otherwise e.g. "0b1_0" would be silently miscomputed as 10).
-        if (base != 10) {
-            buffer.remove_base_prefix();
-        }
-        result = parse_int<int64_t>(buffer.start(), buffer.end(), base, error, overflow);
-    }
-    if (error) {
-        return ErrorType::BAD_VALUE;
-    }
-    if (!overflow) {
-        return pyobject_from_int(result);
-    }
+    // Perform the correct action depending on the payload's contents
+    return std::visit(
+        overloaded {
 
-    // Parse and record the location where parsing ended (including trailing
-    // whitespace) No need to do input validation with the second argument because we
-    // already know the input is valid from above. Return the value without checking
-    // python's error state.
-    return PyLong_FromString(m_start_orig, nullptr, options().get_base());
+            // If the payload contained a double, convert it to a PyObject*
+            [](const int64_t result) -> RawPayload<PyObject*> {
+                return pyobject_from_int(result);
+            },
+
+            // If the payload contained an error, pass the error along
+            [this](const ErrorType err) -> RawPayload<PyObject*> {
+                if (err == ErrorType::INT_OVERFLOW) {
+                    // No need to do input validation with the second argument because
+                    // we already know the input is valid by construction.
+                    // Return the value without checking python's error state.
+                    return PyLong_FromString(
+                        m_start_orig, nullptr, options().get_base()
+                    );
+                }
+                return err;
+            },
+        },
+        as_number<int64_t>()
+    );
 }
 
 RawPayload<PyObject*> CharacterParser::as_pyfloat(
