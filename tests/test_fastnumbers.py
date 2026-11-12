@@ -1012,6 +1012,22 @@ class TestErrorHandlingConversionFunctionsSuccessful:
         assert func("1.5", inf=0, nan=1, tiny=2, huge=3) == 1.5
         assert func(1.5, inf=0, nan=1, tiny=2, huge=3) == 1.5
 
+    funcs = ["try_real", "try_real_coerce_true", "try_forceint"]
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    def test_huge_gets_coerced_to_giant_integer(
+        self, func: TryReal | TryForceInt
+    ) -> None:
+        assert func("1e1000") == 10**1000
+        assert isinstance(func("1e1000"), int)
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    def test_tiny_gets_coerced_to_zero_integer(
+        self, func: TryReal | TryForceInt
+    ) -> None:
+        assert func("1e-1000") == 0
+        assert isinstance(func("1e-1000"), int)
+
     # Float handling - both actual float input and strings containing floats.
 
     funcs = ["try_real_coerce_false", "try_float"]
@@ -1375,6 +1391,11 @@ class TestTryReal:
         expected = 3453000000000000000000
         result = fastnumbers.try_real(given, denoise=True, allow_underscores=True)
         assert result == expected
+
+    def test_tiny_returns_different_type_of_zero_depending_on_coerce(self) -> None:
+        assert isinstance(fastnumbers.try_real("1e-1000"), int)
+        assert isinstance(fastnumbers.try_real("1e-1000", coerce=True), int)
+        assert isinstance(fastnumbers.try_real("1e-1000", coerce=False), float)
 
 
 class TestTryFloat:

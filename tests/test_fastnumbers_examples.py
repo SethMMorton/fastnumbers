@@ -109,8 +109,10 @@ def test_try_real() -> None:
     assert math.isnan(cast("float", fastnumbers.try_real("-NaN")))
     assert fastnumbers.try_real("-NaN", nan=0) == 0
     # 18. Float overflow and underflow
-    assert fastnumbers.try_real("1e1000", huge=0) == 0
-    assert fastnumbers.try_real("1e-1000", tiny=1) == 1
+    assert fastnumbers.try_real("1e1000", huge=0) == 10**1000
+    assert fastnumbers.try_real("1e1000", huge=0, coerce=False) == 0
+    assert fastnumbers.try_real("1e-1000", tiny=1) == 0
+    assert fastnumbers.try_real("1e-1000", tiny=1, coerce=False) == 1
     # 19. Sign/'e'/'.' only
     assert fastnumbers.try_real("+") == "+"
     assert fastnumbers.try_real("-") == "-"
@@ -338,6 +340,9 @@ def test_try_forceint() -> None:
     assert fastnumbers.try_forceint("-iNFinity") == "-iNFinity"
     # 17. NaN
     assert fastnumbers.try_forceint("nan") == "nan"
+    # 18. Float overflow and underflow
+    assert fastnumbers.try_forceint("1e1000") == 10**1000
+    assert fastnumbers.try_forceint("1e-1000") == 0
     # 19. Sign/'e'/'.' only
     assert fastnumbers.try_forceint("+") == "+"
     assert fastnumbers.try_forceint("-") == "-"

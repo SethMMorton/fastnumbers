@@ -367,16 +367,9 @@ RawPayload<PyObject*> CharacterParser::as_pyfloat(
 {
     // If denoise is requested, use this algorithm *instead* of converting to a double
     if (options().do_denoise() && (force_int || coerce)) {
-        StringChecker checker(m_start, end(), options().get_base());
-        if (checker.is_intlike_float()) {
-            return Parser::float_as_int_without_noise(checker, is_negative());
-        } else if (checker.is_invalid() && has_valid_underscores()) {
-            Buffer buffer(m_start, m_str_len);
-            buffer.remove_valid_underscores(options().get_base() != 10);
-            StringChecker checker_(buffer.start(), buffer.end(), options().get_base());
-            if (checker_.is_intlike_float()) {
-                return Parser::float_as_int_without_noise(checker_, is_negative());
-            }
+        RawPayload<PyObject*> retval = noiseless_float_as_int();
+        if (!std::holds_alternative<ErrorType>(retval)) {
+            return retval;
         }
     }
 
@@ -399,8 +392,27 @@ RawPayload<PyObject*> CharacterParser::as_pyfloat(
             },
 
             // If the payload contained an error, pass the error along
-            [](const ErrorType err) -> RawPayload<PyObject*> {
-                return err;
+            [this, force_int, coerce](const ErrorType err) -> RawPayload<PyObject*> {
+                switch (err) {
+                case ErrorType::POS_TINY:
+                case ErrorType::NEG_TINY:
+                    if (force_int || coerce) {
+                        return pyobject_from_int(0);
+                    } else {
+                        return err;
+                    }
+
+                case ErrorType::POS_HUGE:
+                case ErrorType::NEG_HUGE:
+                    if (force_int || coerce) {
+                        return noiseless_float_as_int();
+                    } else {
+                        return err;
+                    }
+
+                default:
+                    return err;
+                }
             },
         },
         as_number<double>()

@@ -211,9 +211,26 @@ private:
     }
 
     /// Return the length of the character array when accounting for '-'
-    const std::size_t signed_len() const noexcept
+    std::size_t signed_len() const noexcept
     {
         return m_str_len + static_cast<int>(is_negative());
+    }
+
+    /// Convert the string containing a float to an int.
+    RawPayload<PyObject*> noiseless_float_as_int() const
+    {
+        StringChecker checker(m_start, end(), options().get_base());
+        if (checker.is_intlike_float()) {
+            return Parser::float_as_int_without_noise(checker, is_negative());
+        } else if (checker.is_invalid() && has_valid_underscores()) {
+            Buffer buffer(m_start, m_str_len);
+            buffer.remove_valid_underscores(options().get_base() != 10);
+            StringChecker checker_(buffer.start(), buffer.end(), options().get_base());
+            if (checker_.is_intlike_float()) {
+                return Parser::float_as_int_without_noise(checker_, is_negative());
+            }
+        }
+        return ErrorType::BAD_VALUE;
     }
 
     /// Add FromStr to the return NumberFlags
