@@ -576,8 +576,8 @@ inline T parse_int(
 ) noexcept
 {
     // For unsigned values that are negative, quit now with an overflow error.
-    const bool is_negative = *str == '-';
     if constexpr (std::is_unsigned_v<T>) {
+        const bool is_negative = *str == '-';
         if (is_negative) {
             overflow = true;
             error = false;

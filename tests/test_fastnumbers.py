@@ -5,6 +5,7 @@ import fractions
 import math
 import random
 import re
+import sys
 import unicodedata
 from functools import partial
 from itertools import combinations
@@ -376,6 +377,19 @@ def assert_integers_close(x: int, y: int) -> None:
     )
 
 
+def long_string_to_int(x: str | bytes) -> int:
+    """Use a chunked method to convert a string to int"""
+    chunk_size = 300
+    res = 0
+    remainder = chunk = x
+    while remainder:
+        stride = min(chunk_size, len(remainder))
+        chunk, remainder = remainder[:stride], remainder[stride:]
+        res *= 10**stride
+        res += int(chunk)
+    return res
+
+
 class DumbFloatClass:
     def __float__(self) -> NoReturn:
         msg = "something here might go wrong"
@@ -443,6 +457,19 @@ func_mapping: dict[str, Callable[..., Any]] = {
 def get_funcs(function_names: Iterable[str]) -> list[Callable[..., Any]]:
     """Given a list of function names, return the associated functions"""
     return [func_mapping[x] for x in function_names]
+
+
+@pytest.fixture
+def pin_max_digits() -> Iterator[None]:
+    """Fix the max digits to a specific value for this test."""
+    if not hasattr(sys, "set_int_max_str_digits"):
+        pytest.skip("Python does not support an integer string digit limit")
+    previous_limit = sys.get_int_max_str_digits()
+    sys.set_int_max_str_digits(640)
+    try:
+        yield
+    finally:
+        sys.set_int_max_str_digits(previous_limit)
 
 
 # Common convenience functiom collections
@@ -581,18 +608,18 @@ class TestSelectors:
         option: str,
         selector: object,
     ) -> None:
-        msg = "'inf', 'nan', 'huge' and 'tiny' cannot"
+        msg = "{!r} cannot"
         if option == "inf":
-            with pytest.raises(ValueError, match=msg):
+            with pytest.raises(ValueError, match=msg.format(option)):
                 func("5", inf=selector)
         elif option == "nan":
-            with pytest.raises(ValueError, match=msg):
+            with pytest.raises(ValueError, match=msg.format(option)):
                 func("5", nan=selector)
         elif option == "huge":
-            with pytest.raises(ValueError, match=msg):
+            with pytest.raises(ValueError, match=msg.format(option)):
                 func("5", huge=selector)
         else:
-            with pytest.raises(ValueError, match=msg):
+            with pytest.raises(ValueError, match=msg.format(option)):
                 func("5", tiny=selector)
 
     funcs = ["check_real", "check_float"]
@@ -605,7 +632,7 @@ class TestSelectors:
     def test_selectors_are_rejected_when_invalid_inf_check(
         self, func: CheckReal | CheckFloat, inf: object
     ) -> None:
-        with pytest.raises(ValueError, match="allowed values for 'inf' and 'nan'"):
+        with pytest.raises(ValueError, match="allowed values for 'inf' are"):
             func("5", inf=inf)
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
@@ -616,7 +643,7 @@ class TestSelectors:
     def test_selectors_are_rejected_when_invalid_nan_check(
         self, func: CheckReal | CheckFloat, nan: object
     ) -> None:
-        with pytest.raises(ValueError, match="allowed values for 'inf' and 'nan'"):
+        with pytest.raises(ValueError, match="allowed values for 'nan' are"):
             func("5", nan=nan)
 
     funcs = identification_funcs
@@ -637,7 +664,7 @@ class TestSelectors:
     def test_selectors_are_rejected_when_invalid_for_consider(
         self, func: IdentificationFuncs, consider: object
     ) -> None:
-        with pytest.raises(ValueError, match="allowed values for 'consider'"):
+        with pytest.raises(ValueError, match="allowed values for 'consider' are"):
             func("5", consider=consider)
 
     funcs = conversion_funcs
@@ -655,9 +682,7 @@ class TestSelectors:
     def test_selectors_are_rejected_when_invalid_for_on_fail(
         self, func: ConversionFuncs, on_fail: object
     ) -> None:
-        with pytest.raises(
-            ValueError, match="values for 'on_fail' and 'on_type_error'"
-        ):
+        with pytest.raises(ValueError, match="values for 'on_fail' cannot"):
             func("5", on_fail=on_fail)
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
@@ -673,9 +698,7 @@ class TestSelectors:
     def test_selectors_are_rejected_when_invalid_for_on_type_error(
         self, func: ConversionFuncs, on_type_error: object
     ) -> None:
-        with pytest.raises(
-            ValueError, match="values for 'on_fail' and 'on_type_error'"
-        ):
+        with pytest.raises(ValueError, match="values for 'on_type_error' cannot"):
             func("5", on_type_error=on_type_error)
 
 
@@ -1027,6 +1050,22 @@ class TestErrorHandlingConversionFunctionsSuccessful:
     ) -> None:
         assert func("1e-1000") == 0
         assert isinstance(func("1e-1000"), int)
+
+    funcs = ["try_real", "try_int", "try_forceint"]
+
+    @given(text(alphabet=decimals, min_size=641))
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    @pytest.mark.usefixtures("pin_max_digits")
+    def test_str_longer_than_max_digits_is_successful(
+        self, func: Callable[..., Any], given: str
+    ) -> None:
+        expected = long_string_to_int(given)
+        assert func(given) == expected
+        assert func("_".join(given), allow_underscores=True) == expected  # underscores
+        assert func("-" + given) == -expected  # negative
+        assert func(" " * 700 + given + " " * 700) == expected  # whitespace
+        if given.isascii():
+            assert func(given.encode()) == expected  # bytes
 
     # Float handling - both actual float input and strings containing floats.
 
@@ -1498,6 +1537,44 @@ class TestTryInt:
     def test_given_unicode_numeral_returns_as_is(self, x: str) -> None:
         assert fastnumbers.try_int(x) == x
         assert fastnumbers.try_int(x, allow_unicode_chars=False) == x
+
+    @pytest.mark.parametrize(
+        "given, base",
+        [
+            ("0b" + "10" * 350, 0),
+            ("0o" + "75" * 350, 0),
+            ("0x" + "df" * 350, 0),
+            ("10" * 350, 2),
+            ("75" * 350, 8),
+            ("df" * 350, 16),
+        ],
+    )
+    @pytest.mark.usefixtures("pin_max_digits")
+    def test_longer_than_max_digits_works_for_non_base_10(
+        self, given: str, base: int
+    ) -> None:
+        expected = int(given, base=base)  # no max digits limit for power-of-two bases
+        func = fastnumbers.try_int
+        assert func(given, base=base) == expected
+        underscore = given[:2] + "_".join(given[2:])  # don't add underscores to prefix
+        assert (
+            func(underscore, base=base, allow_underscores=True) == expected
+        )  # underscores
+        assert func("-" + given, base=base) == -expected  # negative
+        assert func(" " * 700 + given + " " * 700, base=base) == expected  # whitespace
+        assert func(given.encode(), base=base) == expected  # bytes
+
+    @pytest.mark.usefixtures("pin_max_digits")
+    def test_weird_base_raises_error_for_longer_than_max_digits(self) -> None:
+        given = "1" * 700
+        base = 9
+        msg = "Exceeds the limit for integer string conversion with non-10 base"
+        with pytest.raises(ValueError, match=msg):
+            fastnumbers.try_int(given, base=base)
+
+        # Even on_fail won't catch this error
+        with pytest.raises(ValueError, match=msg):
+            fastnumbers.try_int(given, base=base, on_fail=fastnumbers.INPUT)
 
 
 class TestTryForceInt:

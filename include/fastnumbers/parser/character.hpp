@@ -177,9 +177,6 @@ private:
     /// The potential start of the character array
     const char* m_start;
 
-    /// The original start of the character array
-    const char* m_start_orig;
-
     /// The original end of the character array
     const char* m_end_orig;
 

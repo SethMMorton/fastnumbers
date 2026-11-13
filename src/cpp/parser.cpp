@@ -288,6 +288,79 @@ inline void strip_trailing_whitespace(const char* start, const char*& end) noexc
     }
 }
 
+PyObject* Parser::huge_string_to_int(
+    const char* start, const std::size_t len, const bool negate
+) noexcept
+{
+    // We will break the huge string into 600-character chunks
+    // for processing. This is below the minimum max digit size
+    // and so will always work.
+    constexpr const std::size_t CHUNK_SIZE = 600;
+    Buffer buf(CHUNK_SIZE + 1);
+
+    // Read through the string until there are no more chunks.
+    // On each iteration, copy the chunk into a buffer and use that
+    // buffer to parse the string into a python long object.
+    std::size_t remainder = len;
+    const char* current = start;
+    PyObject* accumulator = PyLong_FromLong(0L);
+    PyObject* ten = PyLong_FromLong(10L);
+    while (remainder > 0) {
+        // Copy this chunk of the string into the buffer.
+        std::size_t num_chars = std::min(CHUNK_SIZE, remainder);
+        buf.copy(current, num_chars);
+
+        // Offset the tracking variables by the current chunk amount
+        // to prepare for the next iteration.
+        current += num_chars;
+        remainder -= num_chars;
+
+        // Do python math with an annoying amount of error checking and reference
+        // counting. First, determine the length of the stored digit which will
+        // become the power-of-ten by which to multiply the accumulator.
+        PyObject* py_len = PyLong_FromSize_t(buf.length());
+        if (py_len == nullptr) {
+            goto error;
+        }
+        PyObject* power = PyNumber_Power(ten, py_len, Py_None);
+        Py_DECREF(py_len);
+        if (power == nullptr) {
+            goto error;
+        }
+        in_place_multiply(accumulator, power);
+        Py_DECREF(power);
+        if (accumulator == nullptr) {
+            goto error;
+        }
+
+        // Calculate the value of the stored digit and add it to the accumulator.
+        PyObject* temp = PyLong_FromString(buf.start(), nullptr, 10);
+        if (temp == nullptr) {
+            goto error;
+        }
+        in_place_add(accumulator, temp);
+        Py_DECREF(temp);
+        if (accumulator == nullptr) {
+            goto error;
+        }
+    }
+    Py_DECREF(ten);
+    if (accumulator == nullptr) {
+        return accumulator;
+    }
+    if (negate) {
+        PyObject* temp = PyNumber_Negative(accumulator);
+        Py_DECREF(accumulator);
+        accumulator = temp;
+    }
+    return accumulator;
+
+error:
+    Py_DECREF(ten);
+    Py_DECREF(accumulator);
+    return nullptr;
+}
+
 CharacterParser::CharacterParser(
     const char* str,
     const std::size_t len,
@@ -296,7 +369,6 @@ CharacterParser::CharacterParser(
 ) noexcept
     : Parser(ParserType::CHARACTER, options, explict_base_allowed)
     , m_start(str)
-    , m_start_orig(str)
     , m_end_orig(str + len)
     , m_str_len(0)
 {
@@ -347,11 +419,36 @@ RawPayload<PyObject*> CharacterParser::as_pyint() const noexcept(false)
             // If the payload contained an error, pass the error along
             [this](const ErrorType err) -> RawPayload<PyObject*> {
                 if (err == ErrorType::INT_OVERFLOW) {
-                    // No need to do input validation with the second argument because
+                    // First check if the string is longer than the max string digits
+                    // and if so handle the error pre-emptively.
+                    int base = options().get_base();
+                    if (base == 0) {
+                        base = detect_base(m_start, end());
+                    }
+                    const bool string_too_long = violates_max_digit_threshold(
+                        signed_start(), signed_len(), base
+                    );
+                    if (string_too_long) {
+                        if (base != 10) {
+                            return ErrorType::MAX_DIGITS;
+                        }
+                        if (has_valid_underscores()) {
+                            Buffer buf(m_start, m_str_len);
+                            buf.remove_valid_underscores();
+                            return Parser::huge_string_to_int(
+                                buf.start(), buf.length(), is_negative()
+                            );
+                        }
+                        return Parser::huge_string_to_int(
+                            m_start, m_str_len, is_negative()
+                        );
+                    }
+                    // No need to do input validation with the string argument because
                     // we already know the input is valid by construction.
-                    // Return the value without checking python's error state.
+                    // Return the value without checking python's error state because
+                    // we propagate directly to the user.
                     return PyLong_FromString(
-                        m_start_orig, nullptr, options().get_base()
+                        signed_start(), nullptr, options().get_base()
                     );
                 }
                 return err;

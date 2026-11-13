@@ -51,6 +51,7 @@ StrInputT = TypeVar("StrInputT", bound=StrInputType)
 ConsiderType: TypeAlias = STRING_ONLY_T | NUMBER_ONLY_T | None
 InfNanCheckType: TypeAlias = STRING_ONLY_T | NUMBER_ONLY_T | ALLOWED_T | DISALLOWED_T
 TrySelectorsType: TypeAlias = ALLOWED_T | INPUT_T | RAISE_T
+FailSelectorsType: TypeAlias = INPUT_T | RAISE_T
 FloatInt: TypeAlias = pyfloat | pyint
 
 # Try real

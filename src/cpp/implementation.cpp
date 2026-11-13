@@ -2,6 +2,7 @@
  * This file contains the high-level implementations for the Python-exposed functions
  */
 #include <limits>
+#include <sstream>
 #include <string_view>
 #include <variant>
 
@@ -162,46 +163,46 @@ Implementation::resolve_types(const NumberFlags& flags) const noexcept
 }
 
 void Implementation::validate_allow_disallow_str_only_num_only(
-    const PyObject* selector
+    const PyObject* selector, std::string_view param
 ) const noexcept(false)
 {
     const bool ok = selector == Selectors::ALLOWED || selector == Selectors::DISALLOWED
         || selector == Selectors::NUMBER_ONLY || selector == Selectors::STRING_ONLY;
     if (!ok) {
-        throw fastnumbers_exception(
-            "allowed values for 'inf' and 'nan' are fastnumbers.ALLOWED, "
-            "fastnumbers.DISALLOWED, fastnumbers.NUMBER_ONLY, or "
-            "fastnumbers.STRING_ONLY"
-        );
+        std::stringstream ss;
+        ss << "allowed values for '" << param << "' are fastnumbers.ALLOWED, "
+           << "fastnumbers.DISALLOWED, fastnumbers.NUMBER_ONLY, or "
+           << "fastnumbers.STRING_ONLY";
+        throw fastnumbers_exception(ss.str().c_str());
     }
 }
 
 void Implementation::validate_not_allow_disallow_str_only_num_only(
-    const PyObject* selector
+    const PyObject* selector, std::string_view param
 ) const noexcept(false)
 {
     const bool bad = selector == Selectors::ALLOWED || selector == Selectors::DISALLOWED
         || selector == Selectors::NUMBER_ONLY || selector == Selectors::STRING_ONLY;
     if (bad) {
-        throw fastnumbers_exception(
-            "values for 'on_fail' and 'on_type_error' cannot be fastnumbers.ALLOWED, "
-            "fastnumbers.DISALLOWED, fastnumbers.NUMBER_ONLY, or "
-            "fastnumbers.STRING_ONLY"
-        );
+        std::stringstream ss;
+        ss << "values for '" << param << "' cannot be fastnumbers.ALLOWED, "
+           << "fastnumbers.DISALLOWED, fastnumbers.NUMBER_ONLY, or "
+           << "fastnumbers.STRING_ONLY";
+        throw fastnumbers_exception(ss.str().c_str());
     }
 }
 
-void Implementation::validate_not_disallow(const PyObject* selector) const noexcept(
-    false
-)
+void Implementation::validate_not_disallow(
+    const PyObject* selector, std::string_view param
+) const noexcept(false)
 {
     const bool bad = selector == Selectors::DISALLOWED
         || selector == Selectors::STRING_ONLY || selector == Selectors::NUMBER_ONLY;
     if (bad) {
-        throw fastnumbers_exception(
-            "'inf', 'nan', 'huge' and 'tiny' cannot be fastnumbers.DISALLOWED, "
-            "fastnumbers.STRING_ONLY, or fastnumbers.NUMBER_ONLY"
-        );
+        std::stringstream ss;
+        ss << "'" << param << "' cannot be fastnumbers.DISALLOWED, "
+           << "fastnumbers.STRING_ONLY, or fastnumbers.NUMBER_ONLY";
+        throw fastnumbers_exception(ss.str().c_str());
     }
 }
 

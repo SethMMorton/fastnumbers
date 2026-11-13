@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <limits>
+#include <string_view>
 #include <utility>
 
 #include <Python.h>
@@ -80,42 +81,42 @@ public:
     /// Set the action to perform when INF is found
     void set_inf_action(PyObject* val) noexcept(false)
     {
-        validate_not_disallow(val);
+        validate_not_disallow(val, "inf");
         m_resolver.set_inf_action(val);
     }
 
     /// Set the action to perform when NaN is found
     void set_nan_action(PyObject* val) noexcept(false)
     {
-        validate_not_disallow(val);
+        validate_not_disallow(val, "nan");
         m_resolver.set_nan_action(val);
     }
 
     /// Set the action to perform when a number is so tiny it results in 0
     void set_tiny_action(PyObject* val) noexcept(false)
     {
-        validate_not_disallow(val);
+        validate_not_disallow(val, "tiny");
         m_resolver.set_tiny_action(val);
     }
 
     /// Set the action to perform when a number is so huge it results in INF
     void set_huge_action(PyObject* val) noexcept(false)
     {
-        validate_not_disallow(val);
+        validate_not_disallow(val, "huge");
         m_resolver.set_huge_action(val);
     }
 
     /// Set the action to perform on conversion failure
     void set_fail_action(PyObject* val) noexcept(false)
     {
-        validate_not_allow_disallow_str_only_num_only(val);
+        validate_not_allow_disallow_str_only_num_only(val, "on_fail");
         m_resolver.set_fail_action(val);
     }
 
     /// Set the action to perform on type error
     void set_type_error_action(PyObject* val) noexcept(false)
     {
-        validate_not_allow_disallow_str_only_num_only(val);
+        validate_not_allow_disallow_str_only_num_only(val, "on_type_error");
         m_resolver.set_type_error_action(val);
     }
 
@@ -134,14 +135,14 @@ public:
     /// Set whether we accept NaN
     void set_nan_allowed(const PyObject* val) noexcept(false)
     {
-        validate_allow_disallow_str_only_num_only(val);
+        validate_allow_disallow_str_only_num_only(val, "nan");
         m_options.set_nan_allowed(val);
     }
 
     /// Set whether we accept INF
     void set_inf_allowed(const PyObject* val) noexcept(false)
     {
-        validate_allow_disallow_str_only_num_only(val);
+        validate_allow_disallow_str_only_num_only(val, "inf");
         m_options.set_inf_allowed(val);
     }
 
@@ -223,27 +224,32 @@ private:
     /**
      * \brief Validate the selector has only a "yes, no, num, str" value
      * \param selector The python object to validate
+     * \param param The parameter to validate
      * \throws fastnumbers_exception if not one of the four valid values
      */
     void validate_allow_disallow_str_only_num_only(
-        const PyObject* selector
+        const PyObject* selector, std::string_view param
     ) const noexcept(false);
 
     /**
      * \brief Validate the selector is not a "yes, no, num, str" value
      * \param selector The python object to validate
+     * \param param The parameter to validate
      * \throws fastnumbers_exception if one of the four valid values
      */
     void validate_not_allow_disallow_str_only_num_only(
-        const PyObject* selector
+        const PyObject* selector, std::string_view param
     ) const noexcept(false);
 
     /**
      * \brief Validate the selector is not "DISALLOWED"
      * \param selector The python object to validate
+     * \param param The parameter to validate
      * \throws fastnumbers_exception if the value is "DISALLOWED"
      */
-    void validate_not_disallow(const PyObject* selector) const noexcept(false);
+    void validate_not_disallow(
+        const PyObject* selector, std::string_view param
+    ) const noexcept(false);
 };
 
 /**

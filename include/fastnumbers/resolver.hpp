@@ -155,6 +155,10 @@ public:
                     case ActionType::NEG_HUGE_ACTION:
                         return huge_action(input, true);
 
+                    // Directly raise for a max digits error
+                    case ActionType::ERROR_MAX_DIGITS:
+                        return raise_appropriate_exception(input, atype);
+
                     // These actions are indicative of TypeErrors
                     case ActionType::ERROR_BAD_TYPE_INT:
                     case ActionType::ERROR_BAD_TYPE_FLOAT:
@@ -357,8 +361,18 @@ private:
     raise_appropriate_exception(PyObject* input, const ActionType atype) const noexcept
     {
         switch (atype) {
+        case ActionType::ERROR_MAX_DIGITS:
+            // Raise an exception due to a string longer than the max digits threshold
+            PyErr_Format(
+                PyExc_ValueError,
+                "Exceeds the limit for integer string conversion with non-10 base: "
+                "%.200R; use sys.set_int_max_str_digits() to increase the limit",
+                input
+            );
+            break;
+
         case ActionType::ERROR_BAD_TYPE_INT:
-            // Raise an exception due passing an invalid type to convert to an integer
+            // Raise an exception due to passing an invalid type to convert to an integer
             PyErr_Format(
                 PyExc_TypeError,
                 "int() argument must be a string, a bytes-like object or a number, not "

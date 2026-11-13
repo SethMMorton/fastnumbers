@@ -66,11 +66,16 @@ public:
         reserve();
     }
 
-    /// Copy a fixed length of data into the buffer
+    /// Copy a fixed length of data into the buffer, padding end values with '\0'
     void copy(const char* data, const std::size_t needed_length) noexcept(false)
     {
         reserve(needed_length);
         copy(data);
+        char* end = m_buffer + m_len;
+        const std::size_t nfill = m_size - m_len;
+        if (nfill > 0) {
+            std::memset(end, '\0', nfill);
+        }
     }
 
     /// Remove underscores that are syntactically valid in a number

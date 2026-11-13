@@ -144,7 +144,8 @@ def test_try_real_types() -> None:
     assert_type(try_real("1", inf=an_int, nan=a_float), int | float | str)
     assert_type(try_real("1", huge=a_float, tiny=a_float), float | int | str)
     assert_type(try_real("1", inf=4, nan=ALLOWED, on_fail=RAISE), int | float)
-    assert_type(try_real("1", on_fail={}, on_type_error=[]), Any)
+    assert_type(try_real("1", on_fail={}), Any)
+    assert_type(try_real("1", on_type_error=[]), int | float | str)
     assert_type(try_real("1", denoise=True, allow_underscores=False), int | float | str)
     assert_type(
         try_real("1", inf=ALLOWED, allow_unicode_chars=False, on_fail=RAISE),
@@ -273,6 +274,7 @@ def test_try_int_types() -> None:
     assert_type(try_int("bad", on_fail=1), int)
     assert_type(try_int("bad", on_fail=1.5), Any)
     assert_type(try_int("bad", on_fail={}, on_type_error=[]), Any)
+    assert_type(try_int("bad", on_type_error=[]), int | str)
     assert_type(try_int("bad", allow_underscores=False), int | str)
     assert_type(try_int("bad", on_fail=RAISE), int)
     assert_type(try_int("bad", on_fail=passthrough, base=10), int | str)
@@ -322,7 +324,8 @@ def test_try_forceint_types() -> None:
     assert_type(try_forceint("bad"), int | str)
     assert_type(try_forceint("bad", on_fail=0), int)
     assert_type(try_forceint("bad", on_fail=1.5), Any)
-    assert_type(try_forceint("bad", on_fail={}, on_type_error=[]), Any)
+    assert_type(try_forceint("bad", on_fail={}), Any)
+    assert_type(try_forceint("bad", on_type_error=[]), int | str)
     assert_type(try_forceint("bad", allow_underscores=False), int | str)
     assert_type(try_forceint("bad", on_fail=RAISE), int)
     assert_type(try_forceint("bad", on_fail=passthrough), int | str)

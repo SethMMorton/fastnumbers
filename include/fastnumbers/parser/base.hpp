@@ -123,6 +123,16 @@ public:
      */
     static PyObject* float_as_int_without_noise(PyObject* obj) noexcept;
 
+    /**
+     * \brief Convert a very long string to an integer without tripping an exception
+     * \param start Beggining of string to parse
+     * \param len The length of the string to parse
+     * \param negate Whether or not to negate the result
+     */
+    static PyObject* huge_string_to_int(
+        const char* start, const std::size_t len, const bool negate
+    ) noexcept;
+
     /// Same as above, but with string input
     static PyObject* float_as_int_without_noise(
         const StringChecker& checker, const bool is_negative

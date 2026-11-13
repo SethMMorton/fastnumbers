@@ -22,6 +22,7 @@ enum class ActionType {
     ERROR_BAD_TYPE_INT, ///< Raise invalid type for int
     ERROR_BAD_TYPE_FLOAT, ///< Raise invalid type for float
     ERROR_ILLEGAL_EXPLICIT_BASE, ///< Raise illegal explict base exception
+    ERROR_MAX_DIGITS, ///< Raise too many digits in string exception
 };
 
 /// The types of errors this class can encounter
@@ -33,6 +34,7 @@ enum class ErrorType {
     NEG_HUGE, ///< Error because the given negative float value was too big
     POS_TINY, ///< Error because the given positive float value was too small
     NEG_TINY, ///< Error because the given negative float value was too small
+    MAX_DIGITS, ///< Error because the string is longer than max digits
 };
 
 /**

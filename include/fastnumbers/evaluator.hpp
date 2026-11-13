@@ -279,6 +279,8 @@ private:
                         } else {
                             return ActionType::ERROR_INVALID_INT;
                         }
+                    case ErrorType::MAX_DIGITS:
+                        return ActionType::ERROR_MAX_DIGITS;
                     case ErrorType::POS_HUGE:
                         return ActionType::HUGE_ACTION;
                     case ErrorType::NEG_HUGE:
