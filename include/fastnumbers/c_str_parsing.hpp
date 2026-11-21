@@ -326,10 +326,18 @@ constexpr inline bool is_valid_digit(const char c, const int base) noexcept
 /**
  * \brief Advance a string's pointer while digits are found
  */
-constexpr inline void consume_digits(const char*& str, const char* end) noexcept
+constexpr inline void consume_digits(
+    const char*& str, const char* end, const bool allow_underscores = false
+) noexcept
 {
-    while (str != end && is_valid_digit(*str)) {
-        str += 1;
+    if (allow_underscores) {
+        while (str != end && (is_valid_digit(*str) || *str == '_')) {
+            str += 1;
+        }
+    } else {
+        while (str != end && is_valid_digit(*str)) {
+            str += 1;
+        }
     }
 }
 
@@ -337,22 +345,32 @@ constexpr inline void consume_digits(const char*& str, const char* end) noexcept
  * \brief Advance a string's pointer while digits are found
  *        and attempt to read multiple digits at a time if possible
  */
-inline void consume_digits(const char*& str, const std::size_t len) noexcept
+inline void consume_digits(
+    const char*& str, const std::size_t len, const bool allow_underscores = false
+) noexcept
 {
+    // Do not attempt a fast path if allowing underscores.
+    if (allow_underscores) {
+        consume_digits(str, str + len, allow_underscores);
+        return;
+    }
+
     // Attempt to read four characters at a time to determine
     // if they are digits. Loop over the character array in steps
     // of four. Stop processing if not all four characters are digits.
     const std::size_t number_of_fours = len / 4;
+    std::size_t counter = len;
     for (std::size_t i = 0; i < number_of_fours; ++i) {
         if (fast_float::is_made_of_four_digits_fast(fast_float::read4_to_u32(str))) {
             str += 4;
+            counter -= 4;
         } else {
             break;
         }
     }
 
     // Read the remainder of digits one-at-a-time.
-    consume_digits(str, str + len);
+    consume_digits(str, str + counter);
 }
 
 /**

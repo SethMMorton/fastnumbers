@@ -70,7 +70,7 @@ public:
         // Attempt to simply see if all the characters are digits.
         // If so it is an integer.
         const char* str = m_start;
-        consume_digits(str, m_str_len);
+        consume_digits(str, m_str_len, has_valid_underscores());
         return str != m_start && str == (m_start + m_str_len);
     }
 
