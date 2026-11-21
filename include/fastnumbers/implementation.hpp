@@ -92,18 +92,18 @@ public:
         m_resolver.set_nan_action(val);
     }
 
-    /// Set the action to perform when a number is so tiny it results in 0
-    void set_tiny_action(PyObject* val) noexcept(false)
+    /// Set the action to perform when a number underflows to zero
+    void set_underflow_action(PyObject* val) noexcept(false)
     {
-        validate_not_disallow(val, "tiny");
-        m_resolver.set_tiny_action(val);
+        validate_not_disallow(val, "underflow");
+        m_resolver.set_underflow_action(val);
     }
 
-    /// Set the action to perform when a number is so huge it results in INF
-    void set_huge_action(PyObject* val) noexcept(false)
+    /// Set the action to perform when a number overflows to INF
+    void set_overflow_action(PyObject* val) noexcept(false)
     {
-        validate_not_disallow(val, "huge");
-        m_resolver.set_huge_action(val);
+        validate_not_disallow(val, "overflow");
+        m_resolver.set_overflow_action(val);
     }
 
     /// Set the action to perform on conversion failure
@@ -281,10 +281,10 @@ PyObject* iter_iteration_impl(
  * \param output The object containing the array to populate
  * \param inf The object specifying what action to take if INF is found
  * \param nan The object specifying what action to take if NaN is found
- * \param huge The object specifying what action to take if a float overflows
- * \param tiny The object specifying what action to take if a float underflows
+ * \param overflow The object specifying what action to take if a float overflows
+ * \param underflow The object specifying what action to take if a float underflows
  * \param on_fail The object specifying what action to take on conversion failure
- * \param on_overflow The object specifying what action to take on overflow
+ * \param on_overflow The object specifying what action to take on integer overflow
  * \param on_type_error The object specifying what action to take on type error
  * \param allow_underscores Whether or not it is OK for numbers to contain underscores
  * \param allow_unicode_chars Whether or not it is OK to convert individual unicode
@@ -296,8 +296,8 @@ void array_impl(
     PyObject* output,
     PyObject* inf,
     PyObject* nan,
-    PyObject* huge,
-    PyObject* tiny,
+    PyObject* overflow,
+    PyObject* underflow,
     PyObject* on_fail,
     PyObject* on_overflow,
     PyObject* on_type_error,

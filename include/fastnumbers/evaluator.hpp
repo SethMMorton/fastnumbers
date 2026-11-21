@@ -235,16 +235,18 @@ private:
         return is_negative ? ActionType::NEG_NAN_ACTION : ActionType::NAN_ACTION;
     }
 
-    /// Return the correct action if a tiny value was found
-    static ActionType tiny_action(const bool is_negative) noexcept
+    /// Return the correct action if a value underflows
+    static ActionType underflow_action(const bool is_negative) noexcept
     {
-        return is_negative ? ActionType::NEG_TINY_ACTION : ActionType::TINY_ACTION;
+        return is_negative ? ActionType::NEG_UNDERFLOW_ACTION
+                           : ActionType::UNDERFLOW_ACTION;
     }
 
-    /// Return the correct action if a huge value was found
-    static ActionType huge_action(const bool is_negative) noexcept
+    /// Return the correct action if a value overflows
+    static ActionType overflow_action(const bool is_negative) noexcept
     {
-        return is_negative ? ActionType::NEG_HUGE_ACTION : ActionType::HUGE_ACTION;
+        return is_negative ? ActionType::NEG_OVERFLOW_ACTION
+                           : ActionType::OVERFLOW_ACTION;
     }
 
     /// Helper to properly respond to NaN and infinity
@@ -281,14 +283,14 @@ private:
                         }
                     case ErrorType::MAX_DIGITS:
                         return ActionType::ERROR_MAX_DIGITS;
-                    case ErrorType::POS_HUGE:
-                        return ActionType::HUGE_ACTION;
-                    case ErrorType::NEG_HUGE:
-                        return ActionType::NEG_HUGE_ACTION;
-                    case ErrorType::POS_TINY:
-                        return ActionType::TINY_ACTION;
-                    case ErrorType::NEG_TINY:
-                        return ActionType::NEG_TINY_ACTION;
+                    case ErrorType::POS_OVERFLOW:
+                        return ActionType::OVERFLOW_ACTION;
+                    case ErrorType::NEG_OVERFLOW:
+                        return ActionType::NEG_OVERFLOW_ACTION;
+                    case ErrorType::POS_UNDERFLOW:
+                        return ActionType::UNDERFLOW_ACTION;
+                    case ErrorType::NEG_UNDERFLOW:
+                        return ActionType::NEG_UNDERFLOW_ACTION;
                     default:
                         return typed_error(ntype);
                     }

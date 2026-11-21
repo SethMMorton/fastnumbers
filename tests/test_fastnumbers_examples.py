@@ -109,10 +109,10 @@ def test_try_real() -> None:
     assert math.isnan(cast("float", fastnumbers.try_real("-NaN")))
     assert fastnumbers.try_real("-NaN", nan=0) == 0
     # 18. Float overflow and underflow
-    assert fastnumbers.try_real("1e1000", huge=0) == 10**1000
-    assert fastnumbers.try_real("1e1000", huge=0, coerce=False) == 0
-    assert fastnumbers.try_real("1e-1000", tiny=1) == 0
-    assert fastnumbers.try_real("1e-1000", tiny=1, coerce=False) == 1
+    assert fastnumbers.try_real("1e1000", overflow=0) == 10**1000
+    assert fastnumbers.try_real("1e1000", overflow=0, coerce=False) == 0
+    assert fastnumbers.try_real("1e-1000", underflow=1) == 0
+    assert fastnumbers.try_real("1e-1000", underflow=1, coerce=False) == 1
     # 19. Sign/'e'/'.' only
     assert fastnumbers.try_real("+") == "+"
     assert fastnumbers.try_real("-") == "-"
@@ -196,8 +196,8 @@ def test_try_float() -> None:
     assert math.isnan(cast("float", fastnumbers.try_float("-NaN")))
     assert fastnumbers.try_float("-NaN", nan=0.0) == 0.0
     # 18. Float overflow and underflow
-    assert fastnumbers.try_float("1e1000", huge=0.0) == 0.0
-    assert fastnumbers.try_float("1e-1000", tiny=1.0) == 1.0
+    assert fastnumbers.try_float("1e1000", overflow=0.0) == 0.0
+    assert fastnumbers.try_float("1e-1000", underflow=1.0) == 1.0
     # 19. Sign/'e'/'.' only
     assert fastnumbers.try_float("+") == "+"
     assert fastnumbers.try_float("-") == "-"

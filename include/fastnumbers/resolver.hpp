@@ -25,8 +25,8 @@ public:
     explicit Resolver(const int base) noexcept
         : m_inf(Selectors::ALLOWED)
         , m_nan(Selectors::ALLOWED)
-        , m_tiny(Selectors::ALLOWED)
-        , m_huge(Selectors::ALLOWED)
+        , m_underflow(Selectors::ALLOWED)
+        , m_overflow(Selectors::ALLOWED)
         , m_fail(Selectors::RAISE)
         , m_type_error(Selectors::RAISE)
         , m_base(base)
@@ -36,8 +36,8 @@ public:
     Resolver(const Resolver& rhs) noexcept
         : m_inf(Selectors::incref(rhs.m_inf))
         , m_nan(Selectors::incref(rhs.m_nan))
-        , m_tiny(Selectors::incref(rhs.m_tiny))
-        , m_huge(Selectors::incref(rhs.m_huge))
+        , m_underflow(Selectors::incref(rhs.m_underflow))
+        , m_overflow(Selectors::incref(rhs.m_overflow))
         , m_fail(Selectors::incref(rhs.m_fail))
         , m_type_error(Selectors::incref(rhs.m_type_error))
         , m_base(rhs.m_base)
@@ -47,8 +47,8 @@ public:
     Resolver(Resolver&& rhs) noexcept
         : m_inf(std::exchange(rhs.m_inf, nullptr))
         , m_nan(std::exchange(rhs.m_nan, nullptr))
-        , m_tiny(std::exchange(rhs.m_tiny, nullptr))
-        , m_huge(std::exchange(rhs.m_huge, nullptr))
+        , m_underflow(std::exchange(rhs.m_underflow, nullptr))
+        , m_overflow(std::exchange(rhs.m_overflow, nullptr))
         , m_fail(std::exchange(rhs.m_fail, nullptr))
         , m_type_error(std::exchange(rhs.m_type_error, nullptr))
         , m_base(std::exchange(rhs.m_base, 0))
@@ -62,8 +62,8 @@ public:
     {
         Selectors::decref(m_inf);
         Selectors::decref(m_nan);
-        Selectors::decref(m_tiny);
-        Selectors::decref(m_huge);
+        Selectors::decref(m_underflow);
+        Selectors::decref(m_overflow);
         Selectors::decref(m_fail);
         Selectors::decref(m_type_error);
     };
@@ -80,16 +80,16 @@ public:
         m_nan = Selectors::incref(nan_value);
     }
 
-    // Define how a tiny return value will be interpreted
-    void set_tiny_action(PyObject* tiny_value) noexcept
+    // Define how an underflow will be interpreted
+    void set_underflow_action(PyObject* underflow_value) noexcept
     {
-        m_tiny = Selectors::incref(tiny_value);
+        m_underflow = Selectors::incref(underflow_value);
     }
 
-    // Define how a huge return value will be interpreted
-    void set_huge_action(PyObject* huge_value) noexcept
+    // Define how an overflow will be interpreted
+    void set_overflow_action(PyObject* overflow_value) noexcept
     {
-        m_huge = Selectors::incref(huge_value);
+        m_overflow = Selectors::incref(overflow_value);
     }
 
     /// Define how a conversion failure will be interpreted
@@ -139,21 +139,21 @@ public:
                     case ActionType::NEG_NAN_ACTION:
                         return nan_action(input, true);
 
-                    // Return the appropriate value for when a tiny value is found
-                    case ActionType::TINY_ACTION:
-                        return tiny_action(input, false);
+                    // Return the appropriate value for when an underflow found
+                    case ActionType::UNDERFLOW_ACTION:
+                        return underflow_action(input, false);
 
-                    // Return the appropriate value for when negative tiny value is found
-                    case ActionType::NEG_TINY_ACTION:
-                        return tiny_action(input, true);
+                    // Return the appropriate value for when negative underflow found
+                    case ActionType::NEG_UNDERFLOW_ACTION:
+                        return underflow_action(input, true);
 
-                    // Return the appropriate value for when a huge value is found
-                    case ActionType::HUGE_ACTION:
-                        return huge_action(input, false);
+                    // Return the appropriate value for when an overflow found
+                    case ActionType::OVERFLOW_ACTION:
+                        return overflow_action(input, false);
 
-                    // Return the appropriate value for when negative huge value is found
-                    case ActionType::NEG_HUGE_ACTION:
-                        return huge_action(input, true);
+                    // Return the appropriate value for when negative overflow found
+                    case ActionType::NEG_OVERFLOW_ACTION:
+                        return overflow_action(input, true);
 
                     // Directly raise for a max digits error
                     case ActionType::ERROR_MAX_DIGITS:
@@ -181,11 +181,11 @@ private:
     /// The desired return action for NaN
     PyObject* m_nan;
 
-    /// The desired return action for tiny return values
-    PyObject* m_tiny;
+    /// The desired return action for underflow
+    PyObject* m_underflow;
 
-    /// The desired return action for huge return values
-    PyObject* m_huge;
+    /// The desired return action for overflow
+    PyObject* m_overflow;
 
     /// The desired return action for conversion failure
     PyObject* m_fail;
@@ -216,16 +216,16 @@ private:
         return m_nan == Selectors::INPUT ? input : m_nan;
     }
 
-    /// Return the appropriate action for a tiny return value
-    PyObject* tiny_obj(PyObject* input) const noexcept
+    /// Return the appropriate action for an underflow
+    PyObject* underflow_obj(PyObject* input) const noexcept
     {
-        return m_tiny == Selectors::INPUT ? input : m_tiny;
+        return m_underflow == Selectors::INPUT ? input : m_underflow;
     }
 
-    /// Return the appropriate action for a huge return value
-    PyObject* huge_obj(PyObject* input) const noexcept
+    /// Return the appropriate action for an overflow
+    PyObject* overflow_obj(PyObject* input) const noexcept
     {
-        return m_huge == Selectors::INPUT ? input : m_huge;
+        return m_overflow == Selectors::INPUT ? input : m_overflow;
     }
 
     /// Return the appropriate action for a conversion failure
@@ -288,29 +288,29 @@ private:
         );
     }
 
-    /// Return the appropriate value if a tiny value was detected
-    PyObject* tiny_action(PyObject* input, const bool negative) const noexcept
+    /// Return the appropriate value if an underflow was detected
+    PyObject* underflow_action(PyObject* input, const bool negative) const noexcept
     {
         return take_action(
             input,
-            tiny_obj(input),
+            underflow_obj(input),
             negative,
             Selectors::NEG_ZERO,
             Selectors::POS_ZERO,
-            "Float that oveflows to zero is disallowed"
+            "Float that underflows to zero is disallowed"
         );
     }
 
-    /// Return the appropriate value if a huge value was detected
-    PyObject* huge_action(PyObject* input, const bool negative) const noexcept
+    /// Return the appropriate value if an overflow was detected
+    PyObject* overflow_action(PyObject* input, const bool negative) const noexcept
     {
         return take_action(
             input,
-            huge_obj(input),
+            overflow_obj(input),
             negative,
             Selectors::NEG_INFINITY,
             Selectors::POS_INFINITY,
-            "Float that oveflows to infinity is disallowed"
+            "Float or integer that overflows to infinity is disallowed"
         );
     }
 

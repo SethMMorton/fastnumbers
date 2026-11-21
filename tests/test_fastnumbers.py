@@ -51,8 +51,8 @@ class TryReal(Protocol):
         *,
         inf: Any = ...,
         nan: Any = ...,
-        huge: Any = ...,
-        tiny: Any = ...,
+        overflow: Any = ...,
+        underflow: Any = ...,
         on_fail: Any = ...,
         on_type_error: Any = ...,
         coerce: bool = ...,
@@ -69,8 +69,8 @@ class TryFloat(Protocol):
         *,
         inf: Any = ...,
         nan: Any = ...,
-        huge: Any = ...,
-        tiny: Any = ...,
+        overflow: Any = ...,
+        underflow: Any = ...,
         on_fail: Any = ...,
         on_type_error: Any = ...,
         allow_underscores: bool = ...,
@@ -597,7 +597,7 @@ class TestSelectors:
     funcs = ["try_real", "try_float"]
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
-    @parametrize("option", ["inf", "nan", "huge", "tiny"])
+    @parametrize("option", ["inf", "nan", "overflow", "underflow"])
     @parametrize(
         "selector",
         [fastnumbers.DISALLOWED, fastnumbers.STRING_ONLY, fastnumbers.NUMBER_ONLY],
@@ -615,12 +615,12 @@ class TestSelectors:
         elif option == "nan":
             with pytest.raises(ValueError, match=msg.format(option)):
                 func("5", nan=selector)
-        elif option == "huge":
+        elif option == "overflow":
             with pytest.raises(ValueError, match=msg.format(option)):
-                func("5", huge=selector)
+                func("5", overflow=selector)
         else:
             with pytest.raises(ValueError, match=msg.format(option)):
-                func("5", tiny=selector)
+                func("5", underflow=selector)
 
     funcs = ["check_real", "check_float"]
 
@@ -966,86 +966,86 @@ class TestErrorHandlingConversionFunctionsSuccessful:
             func("inf", inf=fastnumbers.RAISE)
         assert func("inf", inf=lambda _: "hello") == "hello"
 
-    # Extreme value handling - huge and tiny floats and huge ints
+    # Extreme value handling - overflow and underflow floats and overflow ints
 
     funcs = ["try_real_coerce_false", "try_float"]
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
     @parametrize("x", ["1e-1000", "-1e-1000"])
-    def test_given_tiny_string_returns_zero(
+    def test_given_underflow_string_returns_zero(
         self, func: TryReal | TryFloat, x: str
     ) -> None:
         assert func(x) == 0.0
-        assert func(x, tiny=fastnumbers.ALLOWED) == 0.0  # default
+        assert func(x, underflow=fastnumbers.ALLOWED) == 0.0  # default
         is_negative = x[0] == "-"
         value = -1.0 if is_negative else 1.0
         assert math.copysign(1.0, func(x)) == value
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
     @parametrize("x", ["1e-1000", "-1e-1000"])
-    def test_with_tiny_given_tiny_string_returns_sub_value(
+    def test_with_underflow_given_underflow_string_returns_sub_value(
         self, func: TryReal | TryFloat, x: str
     ) -> None:
-        assert func(x, tiny=1.0) == 1.0
-        assert func(x, tiny=fastnumbers.INPUT) == x
+        assert func(x, underflow=1.0) == 1.0
+        assert func(x, underflow=fastnumbers.INPUT) == x
         with pytest.raises(ValueError):
-            func(x, tiny=fastnumbers.RAISE)
-        assert func(x, tiny=lambda _: "hello") == "hello"
-        assert func(x, tiny=decimal.Decimal) == decimal.Decimal(x)
+            func(x, underflow=fastnumbers.RAISE)
+        assert func(x, underflow=lambda _: "hello") == "hello"
+        assert func(x, underflow=decimal.Decimal) == decimal.Decimal(x)
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
-    def test_given_non_tiny_does_not_trigger_sub(
+    def test_given_non_underflow_does_not_trigger_sub(
         self, func: TryReal | TryFloat
     ) -> None:
-        assert func("0e-1000", tiny=13.0) == 0.0
-        assert func("-0e-1000", tiny=13.0) == -0.0
+        assert func("0e-1000", underflow=13.0) == 0.0
+        assert func("-0e-1000", underflow=13.0) == -0.0
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
     @parametrize("x", ["1e1000", "-1e1000"])
-    def test_given_huge_string_returns_infinity(
+    def test_given_overflow_string_returns_infinity(
         self, func: TryReal | TryFloat, x: str
     ) -> None:
         assert math.isinf(func(x))
-        assert math.isinf(func(x, huge=fastnumbers.ALLOWED))  # default
+        assert math.isinf(func(x, overflow=fastnumbers.ALLOWED))  # default
         is_negative = x[0] == "-"
         value = -1.0 if is_negative else 1.0
         assert math.copysign(1.0, func(x)) == value
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
     @parametrize("x", ["1e1000", "-1e1000"])
-    def test_with_huge_given_huge_string_returns_sub_value(
+    def test_with_overflow_given_overflow_string_returns_sub_value(
         self, func: TryReal | TryFloat, x: str
     ) -> None:
-        assert func(x, huge=0.0) == 0.0
-        assert func(x, huge=fastnumbers.INPUT) == x
+        assert func(x, overflow=0.0) == 0.0
+        assert func(x, overflow=fastnumbers.INPUT) == x
         with pytest.raises(ValueError):
-            func(x, huge=fastnumbers.RAISE)
-        assert func(x, huge=lambda _: "hello") == "hello"
-        assert func(x, huge=decimal.Decimal) == decimal.Decimal(x)
+            func(x, overflow=fastnumbers.RAISE)
+        assert func(x, overflow=lambda _: "hello") == "hello"
+        assert func(x, overflow=decimal.Decimal) == decimal.Decimal(x)
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
-    def test_inf_and_huge_are_not_the_same(self, func: TryReal | TryFloat) -> None:
-        assert func("inf", inf=10.0, huge=12.0) == 10.0
-        assert func("1e1000", inf=10.0, huge=12.0) == 12.0
+    def test_inf_and_overflow_are_not_the_same(self, func: TryReal | TryFloat) -> None:
+        assert func("inf", inf=10.0, overflow=12.0) == 10.0
+        assert func("1e1000", inf=10.0, overflow=12.0) == 12.0
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
-    def test_inf_nan_tiny_huge_ignored_for_normal_input(
+    def test_inf_nan_underflow_overflow_ignored_for_normal_input(
         self, func: TryReal | TryFloat
     ) -> None:
-        assert func("1.5", inf=0, nan=1, tiny=2, huge=3) == 1.5
-        assert func(1.5, inf=0, nan=1, tiny=2, huge=3) == 1.5
+        assert func("1.5", inf=0, nan=1, underflow=2, overflow=3) == 1.5
+        assert func(1.5, inf=0, nan=1, underflow=2, overflow=3) == 1.5
 
     funcs = ["try_real", "try_real_coerce_true", "try_forceint"]
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
-    def test_huge_gets_coerced_to_giant_integer(
+    def test_overflow_gets_coerced_to_giant_integer(
         self, func: TryReal | TryForceInt
     ) -> None:
         assert func("1e1000") == 10**1000
         assert isinstance(func("1e1000"), int)
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
-    def test_tiny_gets_coerced_to_zero_integer(
+    def test_underflow_gets_coerced_to_zero_integer(
         self, func: TryReal | TryForceInt
     ) -> None:
         assert func("1e-1000") == 0
@@ -1431,7 +1431,7 @@ class TestTryReal:
         result = fastnumbers.try_real(given, denoise=True, allow_underscores=True)
         assert result == expected
 
-    def test_tiny_returns_different_type_of_zero_depending_on_coerce(self) -> None:
+    def test_underflow_returns_different_type_of_zero_depending_on_coerce(self) -> None:
         assert isinstance(fastnumbers.try_real("1e-1000"), int)
         assert isinstance(fastnumbers.try_real("1e-1000", coerce=True), int)
         assert isinstance(fastnumbers.try_real("1e-1000", coerce=False), float)

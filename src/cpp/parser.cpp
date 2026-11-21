@@ -491,16 +491,16 @@ RawPayload<PyObject*> CharacterParser::as_pyfloat(
             // If the payload contained an error, pass the error along
             [this, force_int, coerce](const ErrorType err) -> RawPayload<PyObject*> {
                 switch (err) {
-                case ErrorType::POS_TINY:
-                case ErrorType::NEG_TINY:
+                case ErrorType::POS_UNDERFLOW:
+                case ErrorType::NEG_UNDERFLOW:
                     if (force_int || coerce) {
                         return pyobject_from_int(0);
                     } else {
                         return err;
                     }
 
-                case ErrorType::POS_HUGE:
-                case ErrorType::NEG_HUGE:
+                case ErrorType::POS_OVERFLOW:
+                case ErrorType::NEG_OVERFLOW:
                     if (force_int || coerce) {
                         return noiseless_float_as_int();
                     } else {

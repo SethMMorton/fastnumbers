@@ -385,15 +385,15 @@ struct ArrayImpl {
     PyObject* m_nan;
 
     /// The action to take if a float overflows to infinity
-    PyObject* m_huge;
+    PyObject* m_overflow;
 
     /// The action to take if a float underflows to zero
-    PyObject* m_tiny;
+    PyObject* m_underflow;
 
     /// The action to take if input is invalid
     PyObject* m_on_fail;
 
-    /// The action to take if input overflows
+    /// The action to take if input has integer overflow
     PyObject* m_on_overflow;
 
     /// The action to take if input is of incorrect type
@@ -424,10 +424,10 @@ struct ArrayImpl {
         CTypeExtractor<T> extractor(options);
         extractor.set_inf_replacement(m_inf);
         extractor.set_nan_replacement(m_nan);
-        extractor.set_huge_replacement(m_huge);
-        extractor.set_tiny_replacement(m_tiny);
+        extractor.set_overflow_replacement(m_overflow);
+        extractor.set_underflow_replacement(m_underflow);
         extractor.set_fail_replacement(m_on_fail);
-        extractor.set_overflow_replacement(m_on_overflow);
+        extractor.set_on_overflow_replacement(m_on_overflow);
         extractor.set_type_error_replacement(m_on_type_error);
 
         // Define how we convert each element of the iterable
@@ -479,7 +479,7 @@ validate_not_disallow_str_only_num_only_input(const PyObject* selector) noexcept
         || selector == Selectors::INPUT || selector == Selectors::RAISE;
     if (bad) {
         throw fastnumbers_exception(
-            "values for 'inf', 'nan', 'huge', and 'tiny' cannot be "
+            "values for 'inf', 'nan', 'overflow', and 'underflow' cannot be "
             "fastnumbers.DISALLOWED, "
             "fastnumbers.NUMBER_ONLY, fastnumbers.STRING_ONLY, fastnumbers.INPUT "
             "or fastnumbers.RAISE"
@@ -493,8 +493,8 @@ void array_impl(
     PyObject* output,
     PyObject* inf,
     PyObject* nan,
-    PyObject* huge,
-    PyObject* tiny,
+    PyObject* overflow,
+    PyObject* underflow,
     PyObject* on_fail,
     PyObject* on_overflow,
     PyObject* on_type_error,
@@ -506,8 +506,8 @@ void array_impl(
     // Ensure the given parameters are valid.
     validate_not_disallow_str_only_num_only_input(inf);
     validate_not_disallow_str_only_num_only_input(nan);
-    validate_not_disallow_str_only_num_only_input(huge);
-    validate_not_disallow_str_only_num_only_input(tiny);
+    validate_not_disallow_str_only_num_only_input(overflow);
+    validate_not_disallow_str_only_num_only_input(underflow);
     validate_not_allow_disallow_str_only_num_only_input(on_fail);
     validate_not_allow_disallow_str_only_num_only_input(on_overflow);
     validate_not_allow_disallow_str_only_num_only_input(on_type_error);
@@ -527,8 +527,8 @@ void array_impl(
         buf,
         inf,
         nan,
-        huge,
-        tiny,
+        overflow,
+        underflow,
         on_fail,
         on_overflow,
         on_type_error,

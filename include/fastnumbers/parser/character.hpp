@@ -147,9 +147,9 @@ public:
         if (overflow) {
             bool negative = std::signbit(result);
             if (std::isinf(result)) {
-                return negative ? ErrorType::NEG_HUGE : ErrorType::POS_HUGE;
+                return negative ? ErrorType::NEG_OVERFLOW : ErrorType::POS_OVERFLOW;
             } else {
-                return negative ? ErrorType::NEG_TINY : ErrorType::POS_TINY;
+                return negative ? ErrorType::NEG_UNDERFLOW : ErrorType::POS_UNDERFLOW;
             }
         }
 
