@@ -648,7 +648,7 @@ fastnumbers_float(PyObject* self, PyObject* const* args, Py_ssize_t len_args) no
         Implementation impl(UserType::FLOAT);
         impl.set_unicode_allowed(false);
         impl.set_underscores_allowed(true);
-        impl.set_extend_custom_conversion(false);
+        impl.set_replicate_builtin_behavior(true);
         return impl.convert(input);
     });
 }
@@ -687,7 +687,7 @@ static PyObject* fastnumbers_int(
         Implementation impl(UserType::INT, assess_integer_base_input(pybase));
         impl.set_unicode_allowed(false);
         impl.set_underscores_allowed(true);
-        impl.set_extend_custom_conversion(false);
+        impl.set_replicate_builtin_behavior(true);
         return impl.convert(input);
     });
 }
@@ -726,6 +726,7 @@ static PyObject* fastnumbers_real(
         impl.set_denoise(denoise);
         impl.set_unicode_allowed(false);
         impl.set_underscores_allowed(true);
+        impl.set_replicate_builtin_behavior(true);
         return impl.convert(input);
     });
 }

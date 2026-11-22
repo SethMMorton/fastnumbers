@@ -366,9 +366,7 @@ class TestReplacements:
         ]
         result = array.array(formats[data_type], [0, 0, 0, 0, 0])
         expected = array.array(formats[data_type], [2, 3, 1, 1, 7])
-        fastnumbers.try_array(
-            given, result, on_fail=2, on_overflow=1, on_type_error=3
-        )
+        fastnumbers.try_array(given, result, on_fail=2, on_overflow=1, on_type_error=3)
         assert result == expected
 
     @pytest.mark.parametrize("data_type", float_data_types)

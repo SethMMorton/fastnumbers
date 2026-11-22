@@ -1474,6 +1474,24 @@ class TestTryFloat:
         assert isinstance(result, float)
         assert fastnumbers.try_float(pad(x)) == expected  # Accepts padding as well
 
+    @parametrize("x", [int("1" + ("0" * 400)), int("-1" + ("0" * 400))])
+    def test_given_overflow_integer_returns_infinity(self, x: int) -> None:
+        assert math.isinf(fastnumbers.try_float(x))
+        assert math.isinf(
+            fastnumbers.try_float(x, overflow=fastnumbers.ALLOWED)
+        )  # default
+        value = -1.0 if x < 0 else 1.0
+        assert math.copysign(1.0, fastnumbers.try_float(x)) == value
+
+    @parametrize("x", [int("1" + ("0" * 400)), int("-1" + ("0" * 400))])
+    def test_with_overflow_given_huge_int_returns_sub_value(self, x: int) -> None:
+        assert fastnumbers.try_float(x, overflow=0.0) == 0.0
+        assert fastnumbers.try_float(x, overflow=fastnumbers.INPUT) == x
+        with pytest.raises(ValueError):
+            fastnumbers.try_float(x, overflow=fastnumbers.RAISE)
+        assert fastnumbers.try_float(x, overflow=lambda _: "hello") == "hello"
+        assert fastnumbers.try_float(x, overflow=decimal.Decimal) == decimal.Decimal(x)
+
 
 class TestTryInt:
     """

@@ -159,9 +159,9 @@ public:
     }
 
     /// Set whether we support all dunder methods for numbers
-    void set_extend_custom_conversion(const bool extend) noexcept
+    void set_replicate_builtin_behavior(const bool extend) noexcept
     {
-        m_options.set_extend_custom_conversion(extend);
+        m_options.set_replicate_builtin_behavior(extend);
     }
 
     /// Set the types of input we consider for checking
