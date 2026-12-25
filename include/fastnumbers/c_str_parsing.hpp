@@ -604,7 +604,7 @@ inline T parse_int(
     }
 
     // Use a very fast and accurate string-to-integer point parser
-    T value;
+    T value = 0;
     const fast_float::from_chars_result res
         = fast_float::from_chars(str, end, value, base);
     error = res.ptr != end || res.ec == std::errc::invalid_argument;
@@ -630,7 +630,7 @@ inline T
 parse_float(const char* str, const char* end, bool& error, bool& overflow) noexcept
 {
     // Use a very fast and accurate string-to-floating point parser
-    T value;
+    T value = 0.0;
     const fast_float::from_chars_result res = fast_float::from_chars(str, end, value);
     error = res.ptr != end || res.ec == std::errc::invalid_argument;
     overflow = res.ec == std::errc::result_out_of_range;

@@ -6,8 +6,6 @@ from typing import TYPE_CHECKING, Any, TypedDict
 
 import numpy as np
 import numpy.typing as npt
-from typing_extensions import assert_type
-
 from fastnumbers import (
     ALLOWED,
     DISALLOWED,
@@ -37,6 +35,7 @@ from fastnumbers import (
     try_int,
     try_real,
 )
+from typing_extensions import assert_type
 
 if TYPE_CHECKING:
     from fastnumbers.fastnumbers import (
@@ -276,7 +275,7 @@ def test_try_real_types() -> None:
     assert_type(try_real(l_mixed, nan=None, overflow=1.5, underflow=obj_inst, map=list), list[float | int | str | MyObject | None])
     assert_type(
         try_real(l_mixed, inf=1, nan=None, overflow=obj_inst, underflow=None, map=list),
-        list[float | int | str | MyObject | None | None],
+        list[float | int | str | MyObject | None],
     )
     assert_type(try_real(l_mixed, on_fail=INPUT, map=list), list[float | int | str])
     assert_type(try_real(l_mixed, on_fail=RAISE, map=list), list[float | int])
@@ -352,7 +351,7 @@ def test_try_real_types() -> None:
     assert_type(try_real(l_mixed, nan=None, overflow=1.5, underflow=obj_inst, map=True), Iterator[float | int | str | MyObject | None])
     assert_type(
         try_real(l_mixed, inf=1, nan=None, overflow=obj_inst, underflow=None, map=True),
-        Iterator[float | int | str | MyObject | None | None],
+        Iterator[float | int | str | MyObject | None],
     )
     assert_type(try_real(l_mixed, on_fail=INPUT, map=True), Iterator[float | int | str])
     assert_type(try_real(l_mixed, on_fail=RAISE, map=True), Iterator[float | int])
@@ -394,9 +393,7 @@ def test_try_real_types() -> None:
     assert_type(try_real(l_obj, **float_args, on_fail=INPUT, on_type_error=None, map=True), Iterator[Any])
     assert_type(try_real(l_obj, **mixed_args, on_fail=RAISE, map=True), Iterator[float | int | str | MyObject | None])
     assert_type(try_real(l_obj, **mixed_args, on_fail=RAISE, on_type_error=INPUT, map=True), Iterator[Any])
-    assert_type(
-        try_real(l_obj, **mixed_args, on_fail=RAISE, on_type_error=RAISE, map=True), Iterator[float | int | str | MyObject | None]
-    )
+    assert_type(try_real(l_obj, **mixed_args, on_fail=RAISE, on_type_error=RAISE, map=True), Iterator[float | int | str | MyObject | None])
     assert_type(try_real(l_obj, **none_args, on_fail=RAISE, map=True), Iterator[float | int | None])
     assert_type(try_real(l_obj, **none_args, on_fail=RAISE, on_type_error=INPUT, map=True), Iterator[Any])
     assert_type(try_real(l_obj, **none_args, on_fail=RAISE, on_type_error=RAISE, map=True), Iterator[float | int | None])
@@ -555,7 +552,7 @@ def test_try_float_types() -> None:
     assert_type(try_float(l_mixed, nan=None, overflow=1.5, underflow=obj_inst, map=list), list[float | str | MyObject | None])
     assert_type(
         try_float(l_mixed, inf=1, nan=None, overflow=obj_inst, underflow=None, map=list),
-        list[float | int | str | MyObject | None | None],
+        list[float | int | str | MyObject | None],
     )
     assert_type(try_float(l_mixed, on_fail=INPUT, map=list), list[float | str])
     assert_type(try_float(l_mixed, on_fail=RAISE, map=list), list[float])
@@ -631,7 +628,7 @@ def test_try_float_types() -> None:
     assert_type(try_float(l_mixed, nan=None, overflow=1.5, underflow=obj_inst, map=True), Iterator[float | str | MyObject | None])
     assert_type(
         try_float(l_mixed, inf=1, nan=None, overflow=obj_inst, underflow=None, map=True),
-        Iterator[float | int | str | MyObject | None | None],
+        Iterator[float | int | str | MyObject | None],
     )
     assert_type(try_float(l_mixed, on_fail=INPUT, map=True), Iterator[float | str])
     assert_type(try_float(l_mixed, on_fail=RAISE, map=True), Iterator[float])

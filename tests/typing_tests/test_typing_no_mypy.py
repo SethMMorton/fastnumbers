@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any, Callable, TypedDict
-
-from typing_extensions import assert_type
+from typing import TYPE_CHECKING, Any, TypedDict
 
 from fastnumbers import (
     INPUT,
@@ -14,6 +12,7 @@ from fastnumbers import (
     try_int,
     try_real,
 )
+from typing_extensions import assert_type
 
 if TYPE_CHECKING:
     from fastnumbers.fastnumbers import RAISE_T

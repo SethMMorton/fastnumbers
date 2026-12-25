@@ -101,6 +101,7 @@ parametrize-names-type = "csv"
     "PLR2004",  # magic value comparison
     "PERF",     # performance checks
     "A004",     # shadowing builtin
+    "PLR0915",  # too-many-statements
 ]
 "tests/builtin_support.py" = [
     "ANN401",   # Any type disallowed
