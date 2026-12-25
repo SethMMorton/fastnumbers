@@ -109,6 +109,12 @@ def try_array(  # noqa: D417
         Control how NaN is interpreted/handled. Behavior matches that of
         `inf` except it is for the string \"nan\" and the value NaN.
         Ignored if the *dtype* is integral.
+    overflow : optional
+        Control how finite values that overflow to infinity are handled.
+        Behavior matches that of ``inf``. Ignored if the *dtype* is integral.
+    underflow : optional
+        Control how nonzero values that underflow to zero are handled.
+        Behavior matches that of ``inf``. Ignored if the *dtype* is integral.
     on_fail : optional
         Control what happens when an input string cannot be converted to a *float*.
         The default is *RAISE* to indicate a *ValueError* should be raised, a
@@ -116,9 +122,10 @@ def try_array(  # noqa: D417
         return an alternate value, or a default value to be returned instead of the
         input.
     on_overflow : optional
-        Control what happens when the input does not fit in the desired output data
-        type. Behavior matches that of ``on_fail`` except that a *OverflowError* is
-        raised instead of *ValueError*.
+        Control what happens when the input does not fit in the desired integral
+        output data type. This is a non-recoverable error (unlike float overflow).
+        Behavior matches that of ``on_fail`` except that a *OverflowError* is raised
+        instead of *ValueError*.
     on_type_error : optional
         Control what happens when the input is neither numeric nor string. Behavior
         matches that of ``on_fail`` except that a *TypeError* is raised instead of
@@ -161,16 +168,17 @@ def try_array(  # noqa: D417
     RuntimeError
         If ``output`` is not *None* but *numpy* is not installed.
     TypeError
-        If the value (or return value of the callable) given to `inf,` `nan`,
-        ``on_fail``, ``on_overflow``, or ``on_type_error`` is not a float or int.
+        If the value (or return value of the callable) given to `inf`, `nan`,
+        `overflow`, `underflow`, ``on_fail``, ``on_overflow``, or
+        ``on_type_error`` is not a float or int.
     OverflowError
         If the *dtype* is integral and the value (or return value of the
-        callable) given to ``on_fail``, ``on_overflow``, or ``on_type_error`` cannot
-        fit into the data type specified.
+        callable) given to ``on_fail``, ``on_overflow``, or
+        ``on_type_error`` cannot fit into the data type specified.
     ValueError
         If the *dtype* is integral and the value (or return value of the
-        callable) given to ``on_fail``, ``on_overflow``, or ``on_type_error`` is a
-        float.
+        callable) given to ``on_fail``, ``on_overflow``, or
+        ``on_type_error`` is a float.
 
     Examples
     --------
@@ -178,6 +186,8 @@ def try_array(  # noqa: D417
         >>> import numpy as np
         >>> try_array(["5", "3", "8"])
         array([5., 3., 8.])
+        >>> try_array(["1e1000", "1e-1000"], overflow=12.0, underflow=13.0)
+        array([12., 13.])
         >>> output = np.empty(3, dtype=np.int32)
         >>> try_array(["5", "3", "8"], output=output)
         >>> np.array_equal(output, np.array([5, 3, 8], dtype=np.int32))

@@ -32,7 +32,7 @@ public:
         , m_inf_allowed_str(false)
         , m_inf_allowed_num(false)
         , m_unicode_allowed(true)
-        , m_extend_custom_conversion(true)
+        , m_replicate_builtin_behavior(false)
     { }
     UserOptions(const UserOptions&) = default;
     UserOptions(UserOptions&&) = default;
@@ -149,14 +149,17 @@ public:
     /// Indicate if we allow non-ASCII unicode characters as input
     bool allow_unicode() const noexcept { return m_unicode_allowed; }
 
-    /// Tell the analyzer if we support all dunder methods for numbers
-    void set_extend_custom_conversion(const bool extend) noexcept
+    /// Tell the analyzer if we replicate builtin behavior for corner cases
+    void set_replicate_builtin_behavior(const bool extend) noexcept
     {
-        m_extend_custom_conversion = extend;
+        m_replicate_builtin_behavior = extend;
     }
 
-    /// Indicate if we support all dunder methods for numbers
-    bool extend_custom_conversion() const noexcept { return m_extend_custom_conversion; }
+    /// Indicate if we replicate builtin behavior for corner cases
+    bool replicate_builtin_behavior() const noexcept
+    {
+        return m_replicate_builtin_behavior;
+    }
 
 private:
     /// The desired base of integers when parsing
@@ -190,6 +193,6 @@ private:
     /// Whether or not a unicode character is allowed
     bool m_unicode_allowed;
 
-    /// Whether or not to support all dunder methods for numbers
-    bool m_extend_custom_conversion;
+    /// Whether or not to replicate builtin behavior for corner cases
+    bool m_replicate_builtin_behavior;
 };

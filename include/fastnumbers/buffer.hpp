@@ -66,11 +66,16 @@ public:
         reserve();
     }
 
-    /// Copy a fixed length of data into the buffer
+    /// Copy a fixed length of data into the buffer, padding end values with '\0'
     void copy(const char* data, const std::size_t needed_length) noexcept(false)
     {
         reserve(needed_length);
         copy(data);
+        char* end = m_buffer + m_len;
+        const std::size_t nfill = m_size - m_len;
+        if (nfill > 0) {
+            std::memset(end, '\0', nfill);
+        }
     }
 
     /// Remove underscores that are syntactically valid in a number
@@ -110,6 +115,33 @@ public:
             m_buffer = tracker;
             m_len = len;
         }
+    }
+
+    /// Remove any leading zeros.
+    void remove_leading_zeros() noexcept
+    {
+        // To remove the leading zeros, first move past a possible negative sign,
+        // then leading zeros. If the there was a negative sign, we
+        // place it in the position before the first digit after the zeros.
+        // Then, the internal buffer pointer is set to point to that new position.
+        const bool is_signed = *m_buffer == '-';
+        char* tracker = m_buffer;
+        std::size_t len = m_len;
+        if (is_signed) {
+            tracker += 1;
+            len -= 1;
+        }
+        while (*tracker == '0' && len > 1) {
+            tracker += 1;
+            len -= 1;
+        }
+        if (is_signed) {
+            tracker -= 1;
+            *tracker = '-';
+            len += 1;
+        }
+        m_buffer = tracker;
+        m_len = len;
     }
 
     /// Mark the first '.', 'e', or 'E' as '\0'.

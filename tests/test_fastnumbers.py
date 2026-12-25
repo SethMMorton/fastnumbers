@@ -5,6 +5,7 @@ import fractions
 import math
 import random
 import re
+import sys
 import unicodedata
 from functools import partial
 from itertools import combinations
@@ -50,6 +51,8 @@ class TryReal(Protocol):
         *,
         inf: Any = ...,
         nan: Any = ...,
+        overflow: Any = ...,
+        underflow: Any = ...,
         on_fail: Any = ...,
         on_type_error: Any = ...,
         coerce: bool = ...,
@@ -66,6 +69,8 @@ class TryFloat(Protocol):
         *,
         inf: Any = ...,
         nan: Any = ...,
+        overflow: Any = ...,
+        underflow: Any = ...,
         on_fail: Any = ...,
         on_type_error: Any = ...,
         allow_underscores: bool = ...,
@@ -372,6 +377,19 @@ def assert_integers_close(x: int, y: int) -> None:
     )
 
 
+def long_string_to_int(x: str | bytes) -> int:
+    """Use a chunked method to convert a string to int"""
+    chunk_size = 300
+    res = 0
+    remainder = chunk = x
+    while remainder:
+        stride = min(chunk_size, len(remainder))
+        chunk, remainder = remainder[:stride], remainder[stride:]
+        res *= 10**stride
+        res += int(chunk)
+    return res
+
+
 class DumbFloatClass:
     def __float__(self) -> NoReturn:
         msg = "something here might go wrong"
@@ -439,6 +457,19 @@ func_mapping: dict[str, Callable[..., Any]] = {
 def get_funcs(function_names: Iterable[str]) -> list[Callable[..., Any]]:
     """Given a list of function names, return the associated functions"""
     return [func_mapping[x] for x in function_names]
+
+
+@pytest.fixture
+def pin_max_digits() -> Iterator[None]:
+    """Fix the max digits to a specific value for this test."""
+    if not hasattr(sys, "set_int_max_str_digits"):
+        pytest.skip("Python does not support an integer string digit limit")
+    previous_limit = sys.get_int_max_str_digits()
+    sys.set_int_max_str_digits(640)
+    try:
+        yield
+    finally:
+        sys.set_int_max_str_digits(previous_limit)
 
 
 # Common convenience functiom collections
@@ -566,26 +597,30 @@ class TestSelectors:
     funcs = ["try_real", "try_float"]
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
+    @parametrize("option", ["inf", "nan", "overflow", "underflow"])
     @parametrize(
-        "inf",
+        "selector",
         [fastnumbers.DISALLOWED, fastnumbers.STRING_ONLY, fastnumbers.NUMBER_ONLY],
     )
-    def test_selectors_are_rejected_when_invalid_inf_conv(
-        self, func: TryReal | TryFloat, inf: object
+    def test_selectors_are_rejected_when_invalid(
+        self,
+        func: TryReal | TryFloat,
+        option: str,
+        selector: object,
     ) -> None:
-        with pytest.raises(ValueError, match="'inf' and 'nan' cannot be"):
-            func("5", inf=inf)
-
-    @parametrize("func", get_funcs(funcs), ids=funcs)
-    @parametrize(
-        "nan",
-        [fastnumbers.DISALLOWED, fastnumbers.STRING_ONLY, fastnumbers.NUMBER_ONLY],
-    )
-    def test_selectors_are_rejected_when_invalid_nan_conv(
-        self, func: TryReal | TryFloat, nan: object
-    ) -> None:
-        with pytest.raises(ValueError, match="'inf' and 'nan' cannot be"):
-            func("5", nan=nan)
+        msg = "{!r} cannot"
+        if option == "inf":
+            with pytest.raises(ValueError, match=msg.format(option)):
+                func("5", inf=selector)
+        elif option == "nan":
+            with pytest.raises(ValueError, match=msg.format(option)):
+                func("5", nan=selector)
+        elif option == "overflow":
+            with pytest.raises(ValueError, match=msg.format(option)):
+                func("5", overflow=selector)
+        else:
+            with pytest.raises(ValueError, match=msg.format(option)):
+                func("5", underflow=selector)
 
     funcs = ["check_real", "check_float"]
 
@@ -597,7 +632,7 @@ class TestSelectors:
     def test_selectors_are_rejected_when_invalid_inf_check(
         self, func: CheckReal | CheckFloat, inf: object
     ) -> None:
-        with pytest.raises(ValueError, match="allowed values for 'inf' and 'nan'"):
+        with pytest.raises(ValueError, match="allowed values for 'inf' are"):
             func("5", inf=inf)
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
@@ -608,7 +643,7 @@ class TestSelectors:
     def test_selectors_are_rejected_when_invalid_nan_check(
         self, func: CheckReal | CheckFloat, nan: object
     ) -> None:
-        with pytest.raises(ValueError, match="allowed values for 'inf' and 'nan'"):
+        with pytest.raises(ValueError, match="allowed values for 'nan' are"):
             func("5", nan=nan)
 
     funcs = identification_funcs
@@ -629,7 +664,7 @@ class TestSelectors:
     def test_selectors_are_rejected_when_invalid_for_consider(
         self, func: IdentificationFuncs, consider: object
     ) -> None:
-        with pytest.raises(ValueError, match="allowed values for 'consider'"):
+        with pytest.raises(ValueError, match="allowed values for 'consider' are"):
             func("5", consider=consider)
 
     funcs = conversion_funcs
@@ -647,9 +682,7 @@ class TestSelectors:
     def test_selectors_are_rejected_when_invalid_for_on_fail(
         self, func: ConversionFuncs, on_fail: object
     ) -> None:
-        with pytest.raises(
-            ValueError, match="values for 'on_fail' and 'on_type_error'"
-        ):
+        with pytest.raises(ValueError, match="values for 'on_fail' cannot"):
             func("5", on_fail=on_fail)
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
@@ -665,9 +698,7 @@ class TestSelectors:
     def test_selectors_are_rejected_when_invalid_for_on_type_error(
         self, func: ConversionFuncs, on_type_error: object
     ) -> None:
-        with pytest.raises(
-            ValueError, match="values for 'on_fail' and 'on_type_error'"
-        ):
+        with pytest.raises(ValueError, match="values for 'on_type_error' cannot"):
             func("5", on_type_error=on_type_error)
 
 
@@ -934,6 +965,107 @@ class TestErrorHandlingConversionFunctionsSuccessful:
         with pytest.raises(ValueError):
             func("inf", inf=fastnumbers.RAISE)
         assert func("inf", inf=lambda _: "hello") == "hello"
+
+    # Extreme value handling - overflow and underflow floats and overflow ints
+
+    funcs = ["try_real_coerce_false", "try_float"]
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    @parametrize("x", ["1e-1000", "-1e-1000"])
+    def test_given_underflow_string_returns_zero(
+        self, func: TryReal | TryFloat, x: str
+    ) -> None:
+        assert func(x) == 0.0
+        assert func(x, underflow=fastnumbers.ALLOWED) == 0.0  # default
+        is_negative = x[0] == "-"
+        value = -1.0 if is_negative else 1.0
+        assert math.copysign(1.0, func(x)) == value
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    @parametrize("x", ["1e-1000", "-1e-1000"])
+    def test_with_underflow_given_underflow_string_returns_sub_value(
+        self, func: TryReal | TryFloat, x: str
+    ) -> None:
+        assert func(x, underflow=1.0) == 1.0
+        assert func(x, underflow=fastnumbers.INPUT) == x
+        with pytest.raises(ValueError):
+            func(x, underflow=fastnumbers.RAISE)
+        assert func(x, underflow=lambda _: "hello") == "hello"
+        assert func(x, underflow=decimal.Decimal) == decimal.Decimal(x)
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    def test_given_non_underflow_does_not_trigger_sub(
+        self, func: TryReal | TryFloat
+    ) -> None:
+        assert func("0e-1000", underflow=13.0) == 0.0
+        assert func("-0e-1000", underflow=13.0) == -0.0
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    @parametrize("x", ["1e1000", "-1e1000"])
+    def test_given_overflow_string_returns_infinity(
+        self, func: TryReal | TryFloat, x: str
+    ) -> None:
+        assert math.isinf(func(x))
+        assert math.isinf(func(x, overflow=fastnumbers.ALLOWED))  # default
+        is_negative = x[0] == "-"
+        value = -1.0 if is_negative else 1.0
+        assert math.copysign(1.0, func(x)) == value
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    @parametrize("x", ["1e1000", "-1e1000"])
+    def test_with_overflow_given_overflow_string_returns_sub_value(
+        self, func: TryReal | TryFloat, x: str
+    ) -> None:
+        assert func(x, overflow=0.0) == 0.0
+        assert func(x, overflow=fastnumbers.INPUT) == x
+        with pytest.raises(ValueError):
+            func(x, overflow=fastnumbers.RAISE)
+        assert func(x, overflow=lambda _: "hello") == "hello"
+        assert func(x, overflow=decimal.Decimal) == decimal.Decimal(x)
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    def test_inf_and_overflow_are_not_the_same(self, func: TryReal | TryFloat) -> None:
+        assert func("inf", inf=10.0, overflow=12.0) == 10.0
+        assert func("1e1000", inf=10.0, overflow=12.0) == 12.0
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    def test_inf_nan_underflow_overflow_ignored_for_normal_input(
+        self, func: TryReal | TryFloat
+    ) -> None:
+        assert func("1.5", inf=0, nan=1, underflow=2, overflow=3) == 1.5
+        assert func(1.5, inf=0, nan=1, underflow=2, overflow=3) == 1.5
+
+    funcs = ["try_real", "try_real_coerce_true", "try_forceint"]
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    def test_overflow_gets_coerced_to_giant_integer(
+        self, func: TryReal | TryForceInt
+    ) -> None:
+        assert func("1e1000") == 10**1000
+        assert isinstance(func("1e1000"), int)
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    def test_underflow_gets_coerced_to_zero_integer(
+        self, func: TryReal | TryForceInt
+    ) -> None:
+        assert func("1e-1000") == 0
+        assert isinstance(func("1e-1000"), int)
+
+    funcs = ["try_real", "try_int", "try_forceint"]
+
+    @given(text(alphabet=decimals, min_size=641))
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    @pytest.mark.usefixtures("pin_max_digits")
+    def test_str_longer_than_max_digits_is_successful(
+        self, func: Callable[..., Any], given: str
+    ) -> None:
+        expected = long_string_to_int(given)
+        assert func(given) == expected
+        assert func("_".join(given), allow_underscores=True) == expected  # underscores
+        assert func("-" + given) == -expected  # negative
+        assert func(" " * 700 + given + " " * 700) == expected  # whitespace
+        if given.isascii():
+            assert func(given.encode()) == expected  # bytes
 
     # Float handling - both actual float input and strings containing floats.
 
@@ -1299,6 +1431,11 @@ class TestTryReal:
         result = fastnumbers.try_real(given, denoise=True, allow_underscores=True)
         assert result == expected
 
+    def test_underflow_returns_different_type_of_zero_depending_on_coerce(self) -> None:
+        assert isinstance(fastnumbers.try_real("1e-1000"), int)
+        assert isinstance(fastnumbers.try_real("1e-1000", coerce=True), int)
+        assert isinstance(fastnumbers.try_real("1e-1000", coerce=False), float)
+
 
 class TestTryFloat:
     """
@@ -1336,6 +1473,24 @@ class TestTryFloat:
         assert fastnumbers.try_float(x, allow_unicode_chars=False) == x
         assert isinstance(result, float)
         assert fastnumbers.try_float(pad(x)) == expected  # Accepts padding as well
+
+    @parametrize("x", [int("1" + ("0" * 400)), int("-1" + ("0" * 400))])
+    def test_given_overflow_integer_returns_infinity(self, x: int) -> None:
+        assert math.isinf(fastnumbers.try_float(x))
+        assert math.isinf(
+            fastnumbers.try_float(x, overflow=fastnumbers.ALLOWED)
+        )  # default
+        value = -1.0 if x < 0 else 1.0
+        assert math.copysign(1.0, fastnumbers.try_float(x)) == value
+
+    @parametrize("x", [int("1" + ("0" * 400)), int("-1" + ("0" * 400))])
+    def test_with_overflow_given_huge_int_returns_sub_value(self, x: int) -> None:
+        assert fastnumbers.try_float(x, overflow=0.0) == 0.0
+        assert fastnumbers.try_float(x, overflow=fastnumbers.INPUT) == x
+        with pytest.raises(ValueError):
+            fastnumbers.try_float(x, overflow=fastnumbers.RAISE)
+        assert fastnumbers.try_float(x, overflow=lambda _: "hello") == "hello"
+        assert fastnumbers.try_float(x, overflow=decimal.Decimal) == decimal.Decimal(x)
 
 
 class TestTryInt:
@@ -1378,6 +1533,7 @@ class TestTryInt:
             actual = base_n(x, base)
             if len(repr(x)) < 30 and isinstance(actual, int):
                 assert fastnumbers.try_int(base_n(x, base), base=base) == x
+        assert fastnumbers.try_int(str(x), base=0) == x
         assert fastnumbers.try_int(bin(x), base=2) == x
         assert fastnumbers.try_int(bin(x), base=0) == x
         assert fastnumbers.try_int(oct(x), base=8) == x
@@ -1399,6 +1555,44 @@ class TestTryInt:
     def test_given_unicode_numeral_returns_as_is(self, x: str) -> None:
         assert fastnumbers.try_int(x) == x
         assert fastnumbers.try_int(x, allow_unicode_chars=False) == x
+
+    @pytest.mark.parametrize(
+        "given, base",
+        [
+            ("0b" + "10" * 350, 0),
+            ("0o" + "75" * 350, 0),
+            ("0x" + "df" * 350, 0),
+            ("10" * 350, 2),
+            ("75" * 350, 8),
+            ("df" * 350, 16),
+        ],
+    )
+    @pytest.mark.usefixtures("pin_max_digits")
+    def test_longer_than_max_digits_works_for_non_base_10(
+        self, given: str, base: int
+    ) -> None:
+        expected = int(given, base=base)  # no max digits limit for power-of-two bases
+        func = fastnumbers.try_int
+        assert func(given, base=base) == expected
+        underscore = given[:2] + "_".join(given[2:])  # don't add underscores to prefix
+        assert (
+            func(underscore, base=base, allow_underscores=True) == expected
+        )  # underscores
+        assert func("-" + given, base=base) == -expected  # negative
+        assert func(" " * 700 + given + " " * 700, base=base) == expected  # whitespace
+        assert func(given.encode(), base=base) == expected  # bytes
+
+    @pytest.mark.usefixtures("pin_max_digits")
+    def test_weird_base_raises_error_for_longer_than_max_digits(self) -> None:
+        given = "1" * 700
+        base = 9
+        msg = "Exceeds the limit for integer string conversion with non-10 base"
+        with pytest.raises(ValueError, match=msg):
+            fastnumbers.try_int(given, base=base)
+
+        # Even on_fail won't catch this error
+        with pytest.raises(ValueError, match=msg):
+            fastnumbers.try_int(given, base=base, on_fail=fastnumbers.INPUT)
 
 
 class TestTryForceInt:

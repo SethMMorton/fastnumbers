@@ -70,7 +70,7 @@ public:
         // Attempt to simply see if all the characters are digits.
         // If so it is an integer.
         const char* str = m_start;
-        consume_digits(str, m_str_len);
+        consume_digits(str, m_str_len, has_valid_underscores());
         return str != m_start && str == (m_start + m_str_len);
     }
 
@@ -84,19 +84,19 @@ public:
     {
         bool error;
         bool overflow;
-        constexpr bool always_convert = true;
-        T result = parse_int<T>(
-            signed_start(), end(), options().get_base(), error, overflow, always_convert
-        );
+        int base = options().get_base();
+        T result = parse_int<T>(signed_start(), end(), base, error, overflow);
 
-        // If an error occured because of underscores or a pesky sign and base prefix
-        // combo, remove them and re-parse
+        // If an error occured because of underscores or a base prefix
+        // or leading zeros, remove them and re-parse.
         const bool underscore_error = error && has_valid_underscores();
-        const bool prefix_overflow = overflow && has_base_prefix(m_start, m_str_len);
-        if (underscore_error || prefix_overflow) {
+        const bool is_based = has_base_prefix(m_start, m_str_len);
+        const bool leading_zeros = has_leading_zeros(m_start, m_str_len);
+        if (underscore_error || base == 0 || is_based || leading_zeros) {
             Buffer buffer(signed_start(), signed_len());
-            buffer.remove_valid_underscores(options().get_base() != 10);
-            int base = options().get_base();
+            if (underscore_error) {
+                buffer.remove_valid_underscores(base != 10);
+            }
             if (base == 0) {
                 base = detect_base(buffer.start(), buffer.end());
             }
@@ -106,9 +106,8 @@ public:
             if (base != 10) {
                 buffer.remove_base_prefix();
             }
-            result = parse_int<T>(
-                buffer.start(), buffer.end(), base, error, overflow, always_convert
-            );
+            buffer.remove_leading_zeros();
+            result = parse_int<T>(buffer.start(), buffer.end(), base, error, overflow);
         }
 
         // If there is still an error then it is real
@@ -116,7 +115,7 @@ public:
         if (error) {
             return ErrorType::BAD_VALUE;
         } else if (overflow) {
-            return ErrorType::OVERFLOW_;
+            return ErrorType::INT_OVERFLOW;
         }
 
         // If here, we can just return the result
@@ -134,13 +133,24 @@ public:
     RawPayload<T> as_number() const noexcept(false)
     {
         bool error;
-        T result = parse_float<T>(signed_start(), end(), error);
+        bool overflow;
+        T result = parse_float<T>(signed_start(), end(), error, overflow);
 
-        // If an error occured because of underscores, remove them and re-parse
+        // If an error occured because of underscores, remove them and re-parse.
         if (error && has_valid_underscores()) {
             Buffer buffer(signed_start(), signed_len());
             buffer.remove_valid_underscores();
-            result = parse_float<T>(buffer.start(), buffer.end(), error);
+            result = parse_float<T>(buffer.start(), buffer.end(), error, overflow);
+        }
+
+        // If there is an overflow then report the type of overflow.
+        if (overflow) {
+            bool negative = std::signbit(result);
+            if (std::isinf(result)) {
+                return negative ? ErrorType::NEG_OVERFLOW : ErrorType::POS_OVERFLOW;
+            } else {
+                return negative ? ErrorType::NEG_UNDERFLOW : ErrorType::POS_UNDERFLOW;
+            }
         }
 
         // If there is still an error then it is real
@@ -166,9 +176,6 @@ public:
 private:
     /// The potential start of the character array
     const char* m_start;
-
-    /// The original start of the character array
-    const char* m_start_orig;
 
     /// The original end of the character array
     const char* m_end_orig;
@@ -201,9 +208,26 @@ private:
     }
 
     /// Return the length of the character array when accounting for '-'
-    const std::size_t signed_len() const noexcept
+    std::size_t signed_len() const noexcept
     {
         return m_str_len + static_cast<int>(is_negative());
+    }
+
+    /// Convert the string containing a float to an int.
+    RawPayload<PyObject*> noiseless_float_as_int() const
+    {
+        StringChecker checker(m_start, end(), options().get_base());
+        if (checker.is_intlike_float()) {
+            return Parser::float_as_int_without_noise(checker, is_negative());
+        } else if (checker.is_invalid() && has_valid_underscores()) {
+            Buffer buffer(m_start, m_str_len);
+            buffer.remove_valid_underscores(options().get_base() != 10);
+            StringChecker checker_(buffer.start(), buffer.end(), options().get_base());
+            if (checker_.is_intlike_float()) {
+                return Parser::float_as_int_without_noise(checker_, is_negative());
+            }
+        }
+        return ErrorType::BAD_VALUE;
     }
 
     /// Add FromStr to the return NumberFlags

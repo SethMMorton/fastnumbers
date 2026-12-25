@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cmath>
+#include <limits>
 #include <map>
 #include <type_traits>
 #include <utility>
@@ -29,8 +30,10 @@ public:
     CTypeExtractor(const UserOptions& options) noexcept
         : m_inf()
         , m_nan()
-        , m_fail()
         , m_overflow()
+        , m_underflow()
+        , m_fail()
+        , m_on_overflow()
         , m_type_error()
         , m_options(options)
         , m_buffer()
@@ -83,10 +86,30 @@ public:
 
         // Function to call the appropriate error handler if an error occured.
         auto handle_error = [this, input](const ErrorType err) -> T {
+            if constexpr (std::is_floating_point_v<T>) {
+                if (err == ErrorType::POS_OVERFLOW) {
+                    return std::holds_alternative<std::monostate>(m_overflow)
+                        ? std::numeric_limits<T>::infinity()
+                        : replace_value(ReplaceType::OVERFLOW_, input);
+                } else if (err == ErrorType::NEG_OVERFLOW) {
+                    return std::holds_alternative<std::monostate>(m_overflow)
+                        ? -std::numeric_limits<T>::infinity()
+                        : replace_value(ReplaceType::OVERFLOW_, input);
+                } else if (err == ErrorType::POS_UNDERFLOW) {
+                    return std::holds_alternative<std::monostate>(m_underflow)
+                        ? T { 0 }
+                        : replace_value(ReplaceType::UNDERFLOW_, input);
+                } else if (err == ErrorType::NEG_UNDERFLOW) {
+                    return std::holds_alternative<std::monostate>(m_underflow)
+                        ? -T { 0 }
+                        : replace_value(ReplaceType::UNDERFLOW_, input);
+                }
+            }
+
             if (err == ErrorType::BAD_VALUE) {
                 return replace_value(ReplaceType::FAIL_, input);
-            } else if (err == ErrorType::OVERFLOW_) {
-                return replace_value(ReplaceType::OVERFLOW_, input);
+            } else if (err == ErrorType::INT_OVERFLOW) {
+                return replace_value(ReplaceType::ON_OVERFLOW_, input);
             } else {
                 return replace_value(ReplaceType::TYPE_ERROR_, input);
             }
@@ -114,6 +137,26 @@ public:
     void set_inf_replacement(PyObject* replacement) noexcept(false)
     {
         add_replacement_to_mapping(ReplaceType::INF_, replacement);
+    }
+
+    /**
+     * \brief Define if the value needs to be replaced when an overflow value overflows
+     * \param replacement The Python object to use to replace the value
+     * \throw exception_is_set If a Python exception is set and needs to be raised
+     */
+    void set_on_overflow_replacement(PyObject* replacement) noexcept(false)
+    {
+        add_replacement_to_mapping(ReplaceType::ON_OVERFLOW_, replacement);
+    }
+
+    /**
+     * \brief Define if the value needs to be replaced when an underflow value underflows
+     * \param replacement The Python object to use to replace the value
+     * \throw exception_is_set If a Python exception is set and needs to be raised
+     */
+    void set_underflow_replacement(PyObject* replacement) noexcept(false)
+    {
+        add_replacement_to_mapping(ReplaceType::UNDERFLOW_, replacement);
     }
 
     /**
@@ -151,8 +194,10 @@ private:
     enum class ReplaceType {
         INF_,
         NAN_,
-        FAIL_,
         OVERFLOW_,
+        UNDERFLOW_,
+        FAIL_,
+        ON_OVERFLOW_,
         TYPE_ERROR_,
     };
 
@@ -165,11 +210,17 @@ private:
     /// Potential replacement for NaN
     ReplaceValue m_nan;
 
+    /// Potential replacement for overflow values
+    ReplaceValue m_overflow;
+
+    /// Potential replacement for underflow values
+    ReplaceValue m_underflow;
+
     /// Potential replacement for invalid values
     ReplaceValue m_fail;
 
-    /// Potential replacement for overflows
-    ReplaceValue m_overflow;
+    /// Potential replacement for array overflows
+    ReplaceValue m_on_overflow;
 
     /// Potential replacement for invalid types
     ReplaceValue m_type_error;
@@ -178,8 +229,10 @@ private:
     const std::map<ReplaceType, const char*> m_replace_repr {
         { ReplaceType::INF_, "inf" },
         { ReplaceType::NAN_, "nan" },
+        { ReplaceType::OVERFLOW_, "overflow" },
+        { ReplaceType::UNDERFLOW_, "underflow" },
         { ReplaceType::FAIL_, "on_fail" },
-        { ReplaceType::OVERFLOW_, "on_overflow" },
+        { ReplaceType::ON_OVERFLOW_, "on_overflow" },
         { ReplaceType::TYPE_ERROR_, "on_type_error" },
     };
 
@@ -199,6 +252,10 @@ private:
             return m_inf;
         case ReplaceType::NAN_:
             return m_nan;
+        case ReplaceType::ON_OVERFLOW_:
+            return m_on_overflow;
+        case ReplaceType::UNDERFLOW_:
+            return m_underflow;
         case ReplaceType::FAIL_:
             return m_fail;
         case ReplaceType::OVERFLOW_:
@@ -217,10 +274,14 @@ private:
             return m_inf;
         case ReplaceType::NAN_:
             return m_nan;
-        case ReplaceType::FAIL_:
-            return m_fail;
         case ReplaceType::OVERFLOW_:
             return m_overflow;
+        case ReplaceType::UNDERFLOW_:
+            return m_underflow;
+        case ReplaceType::FAIL_:
+            return m_fail;
+        case ReplaceType::ON_OVERFLOW_:
+            return m_on_overflow;
         default: // ReplaceType::TYPE_ERROR_:
             return m_type_error;
         }
@@ -244,7 +305,7 @@ private:
                     input,
                     type_name<T>()
                 );
-            } else if (key == ReplaceType::OVERFLOW_) {
+            } else if (key == ReplaceType::ON_OVERFLOW_) {
                 PyErr_Format(
                     PyExc_OverflowError,
                     "Cannot convert %.200R to C type '%s' without overflowing",
@@ -317,7 +378,7 @@ private:
                     type_name
                 );
                 Py_DECREF(type_name);
-            } else if (err == ErrorType::OVERFLOW_) {
+            } else if (err == ErrorType::INT_OVERFLOW) {
                 PyErr_Format(
                     PyExc_OverflowError,
                     "The default value of %.200R given to option '%s' cannot "
@@ -388,7 +449,7 @@ private:
                     type_name
                 );
                 Py_DECREF(type_name);
-            } else if (err == ErrorType::OVERFLOW_) {
+            } else if (err == ErrorType::INT_OVERFLOW) {
                 PyErr_Format(
                     PyExc_OverflowError,
                     "Callable passed to '%s' with input %.200R returned the "

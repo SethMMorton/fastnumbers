@@ -1,5 +1,15 @@
 #pragma once
 
+#include <cstring>
+
+#include <Python.h>
+
+/// The lower limit of the max string digit limit - taken from Python's docs
+constexpr const std::size_t PYTHON_LOWER_STR_DIGIT_LIMIT = 640;
+
+/// The default max string digit limit - taken from Python's docs
+constexpr const std::size_t PYTHON_DEFAULT_MAX_STR_DIGIT_LIMIT = 4300;
+
 /// Always evaluates to false - helps with static_assert messages
 template <class>
 inline constexpr bool always_false_v = false;
@@ -70,4 +80,52 @@ inline PyObject* pyobject_from_int(const T value) noexcept
     } else {
         return PyLong_FromUnsignedLong(static_cast<unsigned long>(value));
     };
+}
+
+/// Return the max number of digits allowed for string to integer conversion.
+inline std::size_t get_python_int_max_str_digits() noexcept
+{
+    PyObject* func = PySys_GetObject("get_int_max_str_digits"); // borrowed ref
+    if (func == nullptr) {
+        // If this function does not exist then this python version
+        // does not support this concept and we don't limit the string max.
+        return static_cast<std::size_t>(0);
+    }
+    PyObject* func_result = PyObject_CallNoArgs(func);
+    if (func_result == nullptr) {
+        PyErr_Clear();
+        return PYTHON_DEFAULT_MAX_STR_DIGIT_LIMIT;
+    }
+    const std::size_t retval = PyLong_AsSize_t(func_result);
+    Py_DECREF(func_result);
+    if (retval == (std::size_t)-1 && PyErr_Occurred()) {
+        PyErr_Clear();
+        return PYTHON_DEFAULT_MAX_STR_DIGIT_LIMIT;
+    }
+    return retval;
+}
+
+/// @brief Determine if a string violates the int_max_str_digit threshold
+/// @param str The string to check
+/// @param len The string length
+/// @param base The base used to parse the string
+/// @return True if the length violates, false otherwise
+inline bool
+violates_max_digit_threshold(const char* str, const std::size_t len, const int base)
+{
+    if (base == 2 || base == 4 || base == 8 || base == 16 || base == 32
+        || len <= PYTHON_LOWER_STR_DIGIT_LIMIT) {
+        return false;
+    }
+
+    const std::size_t max_digits = get_python_int_max_str_digits();
+    if (max_digits == 0) {
+        return false;
+    }
+
+    std::size_t digit_count = 0;
+    for (std::size_t i = 0; i < len; ++i) {
+        digit_count += static_cast<std::size_t>(str[i] != '_');
+    }
+    return digit_count > max_digits;
 }

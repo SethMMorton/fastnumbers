@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <limits>
+#include <string_view>
 #include <utility>
 
 #include <Python.h>
@@ -80,28 +81,42 @@ public:
     /// Set the action to perform when INF is found
     void set_inf_action(PyObject* val) noexcept(false)
     {
-        validate_not_disallow(val);
+        validate_not_disallow(val, "inf");
         m_resolver.set_inf_action(val);
     }
 
     /// Set the action to perform when NaN is found
     void set_nan_action(PyObject* val) noexcept(false)
     {
-        validate_not_disallow(val);
+        validate_not_disallow(val, "nan");
         m_resolver.set_nan_action(val);
+    }
+
+    /// Set the action to perform when a number underflows to zero
+    void set_underflow_action(PyObject* val) noexcept(false)
+    {
+        validate_not_disallow(val, "underflow");
+        m_resolver.set_underflow_action(val);
+    }
+
+    /// Set the action to perform when a number overflows to INF
+    void set_overflow_action(PyObject* val) noexcept(false)
+    {
+        validate_not_disallow(val, "overflow");
+        m_resolver.set_overflow_action(val);
     }
 
     /// Set the action to perform on conversion failure
     void set_fail_action(PyObject* val) noexcept(false)
     {
-        validate_not_allow_disallow_str_only_num_only(val);
+        validate_not_allow_disallow_str_only_num_only(val, "on_fail");
         m_resolver.set_fail_action(val);
     }
 
     /// Set the action to perform on type error
     void set_type_error_action(PyObject* val) noexcept(false)
     {
-        validate_not_allow_disallow_str_only_num_only(val);
+        validate_not_allow_disallow_str_only_num_only(val, "on_type_error");
         m_resolver.set_type_error_action(val);
     }
 
@@ -120,14 +135,14 @@ public:
     /// Set whether we accept NaN
     void set_nan_allowed(const PyObject* val) noexcept(false)
     {
-        validate_allow_disallow_str_only_num_only(val);
+        validate_allow_disallow_str_only_num_only(val, "nan");
         m_options.set_nan_allowed(val);
     }
 
     /// Set whether we accept INF
     void set_inf_allowed(const PyObject* val) noexcept(false)
     {
-        validate_allow_disallow_str_only_num_only(val);
+        validate_allow_disallow_str_only_num_only(val, "inf");
         m_options.set_inf_allowed(val);
     }
 
@@ -144,9 +159,9 @@ public:
     }
 
     /// Set whether we support all dunder methods for numbers
-    void set_extend_custom_conversion(const bool extend) noexcept
+    void set_replicate_builtin_behavior(const bool extend) noexcept
     {
-        m_options.set_extend_custom_conversion(extend);
+        m_options.set_replicate_builtin_behavior(extend);
     }
 
     /// Set the types of input we consider for checking
@@ -209,27 +224,32 @@ private:
     /**
      * \brief Validate the selector has only a "yes, no, num, str" value
      * \param selector The python object to validate
+     * \param param The parameter to validate
      * \throws fastnumbers_exception if not one of the four valid values
      */
     void validate_allow_disallow_str_only_num_only(
-        const PyObject* selector
+        const PyObject* selector, std::string_view param
     ) const noexcept(false);
 
     /**
      * \brief Validate the selector is not a "yes, no, num, str" value
      * \param selector The python object to validate
+     * \param param The parameter to validate
      * \throws fastnumbers_exception if one of the four valid values
      */
     void validate_not_allow_disallow_str_only_num_only(
-        const PyObject* selector
+        const PyObject* selector, std::string_view param
     ) const noexcept(false);
 
     /**
      * \brief Validate the selector is not "DISALLOWED"
      * \param selector The python object to validate
+     * \param param The parameter to validate
      * \throws fastnumbers_exception if the value is "DISALLOWED"
      */
-    void validate_not_disallow(const PyObject* selector) const noexcept(false);
+    void validate_not_disallow(
+        const PyObject* selector, std::string_view param
+    ) const noexcept(false);
 };
 
 /**
@@ -261,8 +281,10 @@ PyObject* iter_iteration_impl(
  * \param output The object containing the array to populate
  * \param inf The object specifying what action to take if INF is found
  * \param nan The object specifying what action to take if NaN is found
+ * \param overflow The object specifying what action to take if a float overflows
+ * \param underflow The object specifying what action to take if a float underflows
  * \param on_fail The object specifying what action to take on conversion failure
- * \param on_overflow The object specifying what action to take on overflow
+ * \param on_overflow The object specifying what action to take on integer overflow
  * \param on_type_error The object specifying what action to take on type error
  * \param allow_underscores Whether or not it is OK for numbers to contain underscores
  * \param allow_unicode_chars Whether or not it is OK to convert individual unicode
@@ -274,6 +296,8 @@ void array_impl(
     PyObject* output,
     PyObject* inf,
     PyObject* nan,
+    PyObject* overflow,
+    PyObject* underflow,
     PyObject* on_fail,
     PyObject* on_overflow,
     PyObject* on_type_error,

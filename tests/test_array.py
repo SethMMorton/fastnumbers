@@ -108,11 +108,18 @@ def test_invalid_argument_raises_type_error() -> None:
         fastnumbers.STRING_ONLY,
     ],
 )
-def test_selectors_are_rejected_when_invalid_for_inf_and_nan(selector: object) -> None:
-    with pytest.raises(ValueError, match="values for 'inf' and 'nan'"):
+def test_selectors_are_rejected_when_invalid_for_float_actions(
+    selector: object,
+) -> None:
+    message = "values for 'inf', 'nan', 'overflow', and 'underflow'"
+    with pytest.raises(ValueError, match=message):
         fastnumbers.try_array(["5"], inf=selector)  # type: ignore[call-overload]
-    with pytest.raises(ValueError, match="values for 'inf' and 'nan'"):
+    with pytest.raises(ValueError, match=message):
         fastnumbers.try_array(["5"], nan=selector)  # type: ignore[call-overload]
+    with pytest.raises(ValueError, match=message):
+        fastnumbers.try_array(["5"], overflow=selector)  # type: ignore[call-overload]
+    with pytest.raises(ValueError, match=message):
+        fastnumbers.try_array(["5"], underflow=selector)  # type: ignore[call-overload]
 
 
 @pytest.mark.parametrize(
@@ -219,12 +226,22 @@ class TestCPPProtections:
             fastnumbers._array(given, output)  # type: ignore[attr-defined] # noqa: SLF001
 
 
-kwargs = ["inf", "nan", "on_fail", "on_overflow", "on_type_error"]
+kwargs = [
+    "inf",
+    "nan",
+    "overflow",
+    "underflow",
+    "on_fail",
+    "on_overflow",
+    "on_type_error",
+]
 
 
 class KwargsType(TypedDict, total=False):
     inf: int
     nan: int
+    overflow: int
+    underflow: int
     on_fail: int
     on_overflow: int
     on_type_error: int
@@ -358,6 +375,40 @@ class TestReplacements:
         result = array.array(formats[data_type], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
         expected = array.array(formats[data_type], [2.0, 3.0, 5.0, 4.0, 5.0, 4.0, 7.0])
         fastnumbers.try_array(given, result, inf=5, nan=4, on_fail=2, on_type_error=3)
+        assert result == expected
+
+    @pytest.mark.parametrize("data_type", float_data_types)
+    def test_overflow_and_underflow_replacements_are_independent_of_inf_and_nan(
+        self, data_type: str
+    ) -> None:
+        given = ["inf", "nan", "1e1000", "-1e1000", "1e-1000", "-1e-1000"]
+        result = array.array(formats[data_type], [0.0] * len(given))
+        expected = array.array(formats[data_type], [5.0, 4.0, 12.0, 12.0, 13.0, 13.0])
+
+        fastnumbers.try_array(
+            given,
+            result,
+            inf=5,
+            nan=4,
+            overflow=12,
+            underflow=13,
+        )
+
+        assert result == expected
+
+    @pytest.mark.parametrize("data_type", float_data_types)
+    def test_overflow_and_underflow_replacement_callables(self, data_type: str) -> None:
+        given = ["1e1000", "-1e1000", "1e-1000", "-1e-1000"]
+        result = array.array(formats[data_type], [0.0] * len(given))
+        expected = array.array(formats[data_type], [6.0, 7.0, 8.0, 9.0])
+
+        fastnumbers.try_array(
+            given,
+            result,
+            overflow=len,
+            underflow=lambda value: len(value) + 1,
+        )
+
         assert result == expected
 
     @pytest.mark.parametrize("data_type", int_data_types)

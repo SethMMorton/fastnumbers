@@ -124,6 +124,12 @@ Error-Handling Functions
     >>> try_float('56.07', nan=0.0)
     56.07
     >>>
+    >>> # Overflow and underflow can also be handled independently
+    >>> try_float('1e1000', overflow=0.0)
+    0.0
+    >>> try_float('1e-1000', underflow=1.0)
+    1.0
+    >>>
     >>> # The default built-in float behavior can be triggered with
     >>> # RAISE given to "on_fail".
     >>> try_float('bad input', on_fail=RAISE) #doctest: +IGNORE_EXCEPTION_DETAIL

@@ -25,14 +25,15 @@ import fastnumbers
 # 15. Invalid input string with numbers
 # 16. Infinity
 # 17. NaN
-# 18. Sign/'e'/'.' only
-# 19. Default value
-# 20. Unicode numbers
-# 21. Function to execute on failure to convert
-# 22. Handling of type errors
-# 23. Denoising large float to integer conversions
-# 24. List conversions
-# 25. Iterator conversions
+# 18. Float overflow and underflow
+# 19. Sign/'e'/'.' only
+# 20. Default value
+# 21. Unicode numbers
+# 22. Function to execute on failure to convert
+# 23. Handling of type errors
+# 24. Denoising large float to integer conversions
+# 25. List conversions
+# 26. Iterator conversions
 
 
 class IndexCard:
@@ -107,28 +108,33 @@ def test_try_real() -> None:
     assert math.isnan(cast("float", fastnumbers.try_real("nan")))
     assert math.isnan(cast("float", fastnumbers.try_real("-NaN")))
     assert fastnumbers.try_real("-NaN", nan=0) == 0
-    # 18. Sign/'e'/'.' only
+    # 18. Float overflow and underflow
+    assert fastnumbers.try_real("1e1000", overflow=0) == 10**1000
+    assert fastnumbers.try_real("1e1000", overflow=0, coerce=False) == 0
+    assert fastnumbers.try_real("1e-1000", underflow=1) == 0
+    assert fastnumbers.try_real("1e-1000", underflow=1, coerce=False) == 1
+    # 19. Sign/'e'/'.' only
     assert fastnumbers.try_real("+") == "+"
     assert fastnumbers.try_real("-") == "-"
     assert fastnumbers.try_real("e") == "e"
     assert fastnumbers.try_real("e8") == "e8"
     assert fastnumbers.try_real(".") == "."
-    # 19. Default value
+    # 20. Default value
     assert fastnumbers.try_real("invalid", on_fail=90) == 90
     assert fastnumbers.try_real("invalid", on_fail=None) is None
-    # 20. Unicode numbers
+    # 21. Unicode numbers
     assert fastnumbers.try_real("⑦") == 7
     assert fastnumbers.try_real("⑦", allow_unicode_chars=False) == "⑦"
     assert fastnumbers.try_real("⁸") == 8
     assert fastnumbers.try_real("⅔") == 2.0 / 3.0
     assert fastnumbers.try_real("Ⅴ") == 5
-    # 21. Function to execute on failure to convert
+    # 22. Function to execute on failure to convert
     assert fastnumbers.try_real("76.8", on_fail=len) == 76.8
     assert fastnumbers.try_real("invalid", on_fail=len) == 7
-    # 22. Handling of type errors
+    # 23. Handling of type errors
     assert fastnumbers.try_real(["invalid"], on_fail=6, on_type_error=7.0) == 7.0
     assert fastnumbers.try_real(["invalid"], on_type_error=None) is None
-    # 23. Denoising large float to integer conversions
+    # 24. Denoising large float to integer conversions
     assert fastnumbers.try_real(3.453e21) == 3452999999999999737856
     assert fastnumbers.try_real(3.453e21, denoise=True) == 3453000000000000000000
     assert fastnumbers.try_real("3.453e21") == 3452999999999999737856
@@ -189,25 +195,28 @@ def test_try_float() -> None:
     assert math.isnan(cast("float", fastnumbers.try_float("nAn")))
     assert math.isnan(cast("float", fastnumbers.try_float("-NaN")))
     assert fastnumbers.try_float("-NaN", nan=0.0) == 0.0
-    # 18. Sign/'e'/'.' only
+    # 18. Float overflow and underflow
+    assert fastnumbers.try_float("1e1000", overflow=0.0) == 0.0
+    assert fastnumbers.try_float("1e-1000", underflow=1.0) == 1.0
+    # 19. Sign/'e'/'.' only
     assert fastnumbers.try_float("+") == "+"
     assert fastnumbers.try_float("-") == "-"
     assert fastnumbers.try_float("e") == "e"
     assert fastnumbers.try_float("e8") == "e8"
     assert fastnumbers.try_float(".") == "."
-    # 19. Default value
+    # 20. Default value
     assert fastnumbers.try_float("invalid", on_fail=90.0) == 90.0
     assert fastnumbers.try_float("invalid", on_fail=None) is None
-    # 20. Unicode numbers
+    # 21. Unicode numbers
     assert fastnumbers.try_float("⑦") == 7.0
     assert fastnumbers.try_float("⑦", allow_unicode_chars=False) == "⑦"
     assert fastnumbers.try_float("⁸") == 8.0
     assert fastnumbers.try_float("⅔") == 2.0 / 3.0
     assert fastnumbers.try_float("Ⅴ") == 5.0
-    # 21. Function to execute on failure to convert
+    # 22. Function to execute on failure to convert
     assert fastnumbers.try_float("76.8", on_fail=len) == 76.8
     assert fastnumbers.try_float("invalid", on_fail=len) == 7
-    # 22. Handling of type errors
+    # 23. Handling of type errors
     assert fastnumbers.try_float(["invalid"], on_fail=6.0, on_type_error=7.0) == 7.0
     assert fastnumbers.try_float(["invalid"], on_type_error=None) is None
 
@@ -259,26 +268,26 @@ def test_try_int() -> None:
     assert fastnumbers.try_int("inf") == "inf"
     # 17. NaN
     assert fastnumbers.try_int("nan") == "nan"
-    # 18. Sign/'e'/'.' only
+    # 19. Sign/'e'/'.' only
     assert fastnumbers.try_int("+") == "+"
     assert fastnumbers.try_int("-") == "-"
     assert fastnumbers.try_int("e") == "e"
     assert fastnumbers.try_int("e8") == "e8"
     assert fastnumbers.try_int(".") == "."
-    # 19. Default value
+    # 20. Default value
     assert fastnumbers.try_int("invalid", on_fail=90) == 90
     assert fastnumbers.try_int("invalid", on_fail=None) is None
-    # 20. Unicode numbers
+    # 21. Unicode numbers
     assert fastnumbers.try_int("⑦") == 7
     assert fastnumbers.try_int("⑦", allow_unicode_chars=False) == "⑦"
     assert fastnumbers.try_int("⁸") == 8
     assert fastnumbers.try_int("⁸", base=10) == "⁸"
     assert fastnumbers.try_int("⅔") == "⅔"
     assert fastnumbers.try_int("Ⅴ") == "Ⅴ"
-    # 21. Function to execute on failure to convert
+    # 22. Function to execute on failure to convert
     assert fastnumbers.try_int("76", on_fail=len) == 76
     assert fastnumbers.try_int("invalid", on_fail=len) == 7
-    # 22. Handling of type errors
+    # 23. Handling of type errors
     assert fastnumbers.try_int(["invalid"], on_fail=6, on_type_error=7) == 7
     assert fastnumbers.try_int(["invalid"], on_type_error=None) is None
 
@@ -331,28 +340,31 @@ def test_try_forceint() -> None:
     assert fastnumbers.try_forceint("-iNFinity") == "-iNFinity"
     # 17. NaN
     assert fastnumbers.try_forceint("nan") == "nan"
-    # 18. Sign/'e'/'.' only
+    # 18. Float overflow and underflow
+    assert fastnumbers.try_forceint("1e1000") == 10**1000
+    assert fastnumbers.try_forceint("1e-1000") == 0
+    # 19. Sign/'e'/'.' only
     assert fastnumbers.try_forceint("+") == "+"
     assert fastnumbers.try_forceint("-") == "-"
     assert fastnumbers.try_forceint("e") == "e"
     assert fastnumbers.try_forceint("e8") == "e8"
     assert fastnumbers.try_forceint(".") == "."
-    # 19. Default value
+    # 20. Default value
     assert fastnumbers.try_forceint("invalid", on_fail=90) == 90
     assert fastnumbers.try_forceint("invalid", on_fail=None) is None
-    # 20. Unicode numbers
+    # 21. Unicode numbers
     assert fastnumbers.try_forceint("⑦") == 7
     assert fastnumbers.try_forceint("⑦", allow_unicode_chars=False) == "⑦"
     assert fastnumbers.try_forceint("⁸") == 8
     assert fastnumbers.try_forceint("⅔") == 0
     assert fastnumbers.try_forceint("Ⅴ") == 5
-    # 21. Function to execute on failure to convert
+    # 22. Function to execute on failure to convert
     assert fastnumbers.try_forceint("76.8", on_fail=len) == 76
     assert fastnumbers.try_forceint("invalid", on_fail=len) == 7
-    # 22. Handling of type errors
+    # 23. Handling of type errors
     assert fastnumbers.try_forceint(["invalid"], on_fail=6, on_type_error=7) == 7
     assert fastnumbers.try_forceint(["invalid"], on_type_error=None) is None
-    # 23. Denoising large float to integer conversions
+    # 24. Denoising large float to integer conversions
     assert fastnumbers.try_forceint(3.453e21) == 3452999999999999737856
     assert fastnumbers.try_forceint(3.453e21, denoise=True) == 3453000000000000000000
     assert fastnumbers.try_forceint("3.453e21") == 3452999999999999737856
@@ -407,13 +419,13 @@ def test_check_real() -> None:
     assert not fastnumbers.check_real("nan")
     assert fastnumbers.check_real("nan", nan=fastnumbers.ALLOWED)
     assert fastnumbers.check_real("-NaN", nan=fastnumbers.ALLOWED)
-    # 18. Sign/'e'/'.' only
+    # 19. Sign/'e'/'.' only
     assert not fastnumbers.check_real("+")
     assert not fastnumbers.check_real("-")
     assert not fastnumbers.check_real("e")
     assert not fastnumbers.check_real("e8")
     assert not fastnumbers.check_real(".")
-    # 20. Unicode numbers
+    # 21. Unicode numbers
     assert fastnumbers.check_real("⑦")
     assert not fastnumbers.check_real("⑦", allow_unicode_chars=False)
     assert fastnumbers.check_real("⁸")
@@ -470,13 +482,13 @@ def test_check_float() -> None:
     assert not fastnumbers.check_float("nAn")
     assert fastnumbers.check_float("nan", nan=fastnumbers.ALLOWED)
     assert fastnumbers.check_float("-NaN", nan=fastnumbers.ALLOWED)
-    # 18. Sign/'e'/'.' only
+    # 19. Sign/'e'/'.' only
     assert not fastnumbers.check_float("+")
     assert not fastnumbers.check_float("-")
     assert not fastnumbers.check_float("e")
     assert not fastnumbers.check_float("e8")
     assert not fastnumbers.check_float(".")
-    # 20. Unicode numbers
+    # 21. Unicode numbers
     assert fastnumbers.check_float("⑦")
     assert not fastnumbers.check_float("⑦", allow_unicode_chars=False)
     assert fastnumbers.check_float("⁸")
@@ -529,13 +541,13 @@ def test_check_int() -> None:
     assert not fastnumbers.check_int("inf")
     # 17. NaN
     assert not fastnumbers.check_int("nan")
-    # 18. Sign/'e'/'.' only
+    # 19. Sign/'e'/'.' only
     assert not fastnumbers.check_int("+")
     assert not fastnumbers.check_int("-")
     assert not fastnumbers.check_int("e")
     assert not fastnumbers.check_int("e8")
     assert not fastnumbers.check_int(".")
-    # 20. Unicode numbers
+    # 21. Unicode numbers
     assert fastnumbers.check_int("⑦")
     assert not fastnumbers.check_int("⑦", allow_unicode_chars=False)
     assert fastnumbers.check_int("⁸")
@@ -596,13 +608,13 @@ def test_check_intlike() -> None:
     assert not fastnumbers.check_intlike("inf")
     # 17. NaN
     assert not fastnumbers.check_intlike("nan")
-    # 18. Sign/'e'/'.' only
+    # 19. Sign/'e'/'.' only
     assert not fastnumbers.check_intlike("+")
     assert not fastnumbers.check_intlike("-")
     assert not fastnumbers.check_intlike("e")
     assert not fastnumbers.check_intlike("e8")
     assert not fastnumbers.check_intlike(".")
-    # 20. Unicode numbers
+    # 21. Unicode numbers
     assert fastnumbers.check_intlike("⑦")
     assert not fastnumbers.check_intlike("⑦", allow_unicode_chars=False)
     assert fastnumbers.check_intlike("⁸")
@@ -655,13 +667,13 @@ def test_type() -> None:
     assert fastnumbers.query_type("nan") is str
     assert fastnumbers.query_type("nan", allow_nan=True) is float
     assert fastnumbers.query_type("-NaN", allow_nan=True) is float
-    # 18. Sign/'e'/'.' only
+    # 19. Sign/'e'/'.' only
     assert fastnumbers.query_type("+") is str
     assert fastnumbers.query_type("-") is str
     assert fastnumbers.query_type("e") is str
     assert fastnumbers.query_type("e8") is str
     assert fastnumbers.query_type(".") is str
-    # 20. Unicode numbers
+    # 21. Unicode numbers
     assert fastnumbers.query_type("⑦") is int
     assert fastnumbers.query_type("⑦", allow_unicode_chars=False) is not int
     assert fastnumbers.query_type("⁸") is int

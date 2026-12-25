@@ -25,6 +25,8 @@ public:
     explicit Resolver(const int base) noexcept
         : m_inf(Selectors::ALLOWED)
         , m_nan(Selectors::ALLOWED)
+        , m_underflow(Selectors::ALLOWED)
+        , m_overflow(Selectors::ALLOWED)
         , m_fail(Selectors::RAISE)
         , m_type_error(Selectors::RAISE)
         , m_base(base)
@@ -34,6 +36,8 @@ public:
     Resolver(const Resolver& rhs) noexcept
         : m_inf(Selectors::incref(rhs.m_inf))
         , m_nan(Selectors::incref(rhs.m_nan))
+        , m_underflow(Selectors::incref(rhs.m_underflow))
+        , m_overflow(Selectors::incref(rhs.m_overflow))
         , m_fail(Selectors::incref(rhs.m_fail))
         , m_type_error(Selectors::incref(rhs.m_type_error))
         , m_base(rhs.m_base)
@@ -43,6 +47,8 @@ public:
     Resolver(Resolver&& rhs) noexcept
         : m_inf(std::exchange(rhs.m_inf, nullptr))
         , m_nan(std::exchange(rhs.m_nan, nullptr))
+        , m_underflow(std::exchange(rhs.m_underflow, nullptr))
+        , m_overflow(std::exchange(rhs.m_overflow, nullptr))
         , m_fail(std::exchange(rhs.m_fail, nullptr))
         , m_type_error(std::exchange(rhs.m_type_error, nullptr))
         , m_base(std::exchange(rhs.m_base, 0))
@@ -56,6 +62,8 @@ public:
     {
         Selectors::decref(m_inf);
         Selectors::decref(m_nan);
+        Selectors::decref(m_underflow);
+        Selectors::decref(m_overflow);
         Selectors::decref(m_fail);
         Selectors::decref(m_type_error);
     };
@@ -70,6 +78,18 @@ public:
     void set_nan_action(PyObject* nan_value) noexcept
     {
         m_nan = Selectors::incref(nan_value);
+    }
+
+    // Define how an underflow will be interpreted
+    void set_underflow_action(PyObject* underflow_value) noexcept
+    {
+        m_underflow = Selectors::incref(underflow_value);
+    }
+
+    // Define how an overflow will be interpreted
+    void set_overflow_action(PyObject* overflow_value) noexcept
+    {
+        m_overflow = Selectors::incref(overflow_value);
     }
 
     /// Define how a conversion failure will be interpreted
@@ -119,6 +139,26 @@ public:
                     case ActionType::NEG_NAN_ACTION:
                         return nan_action(input, true);
 
+                    // Return the appropriate value for when an underflow found
+                    case ActionType::UNDERFLOW_ACTION:
+                        return underflow_action(input, false);
+
+                    // Return the appropriate value for when negative underflow found
+                    case ActionType::NEG_UNDERFLOW_ACTION:
+                        return underflow_action(input, true);
+
+                    // Return the appropriate value for when an overflow found
+                    case ActionType::OVERFLOW_ACTION:
+                        return overflow_action(input, false);
+
+                    // Return the appropriate value for when negative overflow found
+                    case ActionType::NEG_OVERFLOW_ACTION:
+                        return overflow_action(input, true);
+
+                    // Directly raise for a max digits error
+                    case ActionType::ERROR_MAX_DIGITS:
+                        return raise_appropriate_exception(input, atype);
+
                     // These actions are indicative of TypeErrors
                     case ActionType::ERROR_BAD_TYPE_INT:
                     case ActionType::ERROR_BAD_TYPE_FLOAT:
@@ -140,6 +180,12 @@ private:
 
     /// The desired return action for NaN
     PyObject* m_nan;
+
+    /// The desired return action for underflow
+    PyObject* m_underflow;
+
+    /// The desired return action for overflow
+    PyObject* m_overflow;
 
     /// The desired return action for conversion failure
     PyObject* m_fail;
@@ -170,6 +216,18 @@ private:
         return m_nan == Selectors::INPUT ? input : m_nan;
     }
 
+    /// Return the appropriate action for an underflow
+    PyObject* underflow_obj(PyObject* input) const noexcept
+    {
+        return m_underflow == Selectors::INPUT ? input : m_underflow;
+    }
+
+    /// Return the appropriate action for an overflow
+    PyObject* overflow_obj(PyObject* input) const noexcept
+    {
+        return m_overflow == Selectors::INPUT ? input : m_overflow;
+    }
+
     /// Return the appropriate action for a conversion failure
     PyObject* fail_obj(PyObject* input) const noexcept
     {
@@ -182,40 +240,78 @@ private:
         return m_type_error == Selectors::INPUT ? input : m_type_error;
     }
 
-    /// Return the appropriate value if infinity was detected
-    PyObject* inf_action(PyObject* input, bool negative) const noexcept
+    /// Return the appropriate value.
+    PyObject* take_action(
+        PyObject* input,
+        PyObject* value,
+        const bool negative,
+        PyObject* neg_selector,
+        PyObject* pos_selector,
+        const char* invalid_msg
+    ) const noexcept
     {
-        PyObject* my_inf = inf_obj(input);
-        if (my_inf == Selectors::ALLOWED) {
-            return increment_reference(
-                negative ? Selectors::NEG_INFINITY : Selectors::POS_INFINITY
-            );
-        } else if (my_inf == Selectors::RAISE) {
-            PyErr_SetString(PyExc_ValueError, "infinity is disallowed");
+        if (value == Selectors::ALLOWED) {
+            return increment_reference(negative ? neg_selector : pos_selector);
+        } else if (value == Selectors::RAISE) {
+            PyErr_SetString(PyExc_ValueError, invalid_msg);
             return nullptr;
-        } else if (PyCallable_Check(my_inf)) {
-            return PyObject_CallFunctionObjArgs(my_inf, input, nullptr);
+        } else if (PyCallable_Check(value)) {
+            return PyObject_CallFunctionObjArgs(value, input, nullptr);
         } else { // handles INPUT and a custom default value
-            return increment_reference(my_inf);
+            return increment_reference(value);
         }
     }
 
-    /// Return the appropriate value if NaN was detected
-    PyObject* nan_action(PyObject* input, bool negative) const noexcept
+    /// Return the appropriate value if infinity was detected
+    PyObject* inf_action(PyObject* input, const bool negative) const noexcept
     {
-        PyObject* my_nan = nan_obj(input);
-        if (my_nan == Selectors::ALLOWED) {
-            return increment_reference(
-                negative ? Selectors::NEG_NAN : Selectors::POS_NAN
-            );
-        } else if (my_nan == Selectors::RAISE) {
-            PyErr_SetString(PyExc_ValueError, "NaN is disallowed");
-            return nullptr;
-        } else if (PyCallable_Check(my_nan)) {
-            return PyObject_CallFunctionObjArgs(my_nan, input, nullptr);
-        } else { // handles INPUT and a custom default value
-            return increment_reference(my_nan);
-        }
+        return take_action(
+            input,
+            inf_obj(input),
+            negative,
+            Selectors::NEG_INFINITY,
+            Selectors::POS_INFINITY,
+            "infinity is disallowed"
+        );
+    }
+
+    /// Return the appropriate value if NaN was detected
+    PyObject* nan_action(PyObject* input, const bool negative) const noexcept
+    {
+        return take_action(
+            input,
+            nan_obj(input),
+            negative,
+            Selectors::NEG_NAN,
+            Selectors::POS_NAN,
+            "NaN is disallowed"
+        );
+    }
+
+    /// Return the appropriate value if an underflow was detected
+    PyObject* underflow_action(PyObject* input, const bool negative) const noexcept
+    {
+        return take_action(
+            input,
+            underflow_obj(input),
+            negative,
+            Selectors::NEG_ZERO,
+            Selectors::POS_ZERO,
+            "Float that underflows to zero is disallowed"
+        );
+    }
+
+    /// Return the appropriate value if an overflow was detected
+    PyObject* overflow_action(PyObject* input, const bool negative) const noexcept
+    {
+        return take_action(
+            input,
+            overflow_obj(input),
+            negative,
+            Selectors::NEG_INFINITY,
+            Selectors::POS_INFINITY,
+            "Float or integer that overflows to infinity is disallowed"
+        );
     }
 
     /// Return the appropriate value if a conversion failure occured
@@ -265,8 +361,18 @@ private:
     raise_appropriate_exception(PyObject* input, const ActionType atype) const noexcept
     {
         switch (atype) {
+        case ActionType::ERROR_MAX_DIGITS:
+            // Raise an exception due to a string longer than the max digits threshold
+            PyErr_Format(
+                PyExc_ValueError,
+                "Exceeds the limit for integer string conversion with non-10 base: "
+                "%.200R; use sys.set_int_max_str_digits() to increase the limit",
+                input
+            );
+            break;
+
         case ActionType::ERROR_BAD_TYPE_INT:
-            // Raise an exception due passing an invalid type to convert to an integer
+            // Raise an exception due to passing an invalid type to convert to an integer
             PyErr_Format(
                 PyExc_TypeError,
                 "int() argument must be a string, a bytes-like object or a number, not "

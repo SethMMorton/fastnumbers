@@ -1,6 +1,7 @@
 #pragma once
 
 #include <climits>
+#include <cmath>
 
 #include <Python.h>
 
@@ -234,6 +235,20 @@ private:
         return is_negative ? ActionType::NEG_NAN_ACTION : ActionType::NAN_ACTION;
     }
 
+    /// Return the correct action if a value underflows
+    static ActionType underflow_action(const bool is_negative) noexcept
+    {
+        return is_negative ? ActionType::NEG_UNDERFLOW_ACTION
+                           : ActionType::UNDERFLOW_ACTION;
+    }
+
+    /// Return the correct action if a value overflows
+    static ActionType overflow_action(const bool is_negative) noexcept
+    {
+        return is_negative ? ActionType::NEG_OVERFLOW_ACTION
+                           : ActionType::OVERFLOW_ACTION;
+    }
+
     /// Helper to properly respond to NaN and infinity
     ActionType handle_nan_and_inf() noexcept
     {
@@ -257,15 +272,26 @@ private:
 
                 // For errors, convert from "raw" errors to "action" errors
                 [ntype](const ErrorType err) -> Payload {
-                    // NOTE: We explicitly are not handling ErrorType:OVERFLOW_
+                    // NOTE: We explicitly are not handling ErrorType:INT_OVERFLOW
                     // because it cannot be returned in the PyObject* code path.
-                    if (err == ErrorType::BAD_VALUE) {
+                    switch (err) {
+                    case ErrorType::BAD_VALUE:
                         if (ntype == UserType::FLOAT || ntype == UserType::REAL) {
                             return ActionType::ERROR_INVALID_FLOAT;
                         } else {
                             return ActionType::ERROR_INVALID_INT;
                         }
-                    } else {
+                    case ErrorType::MAX_DIGITS:
+                        return ActionType::ERROR_MAX_DIGITS;
+                    case ErrorType::POS_OVERFLOW:
+                        return ActionType::OVERFLOW_ACTION;
+                    case ErrorType::NEG_OVERFLOW:
+                        return ActionType::NEG_OVERFLOW_ACTION;
+                    case ErrorType::POS_UNDERFLOW:
+                        return ActionType::UNDERFLOW_ACTION;
+                    case ErrorType::NEG_UNDERFLOW:
+                        return ActionType::NEG_UNDERFLOW_ACTION;
+                    default:
                         return typed_error(ntype);
                     }
                 },
