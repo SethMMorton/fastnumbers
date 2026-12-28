@@ -194,13 +194,6 @@ private:
     PyObject* m_type_error;
 
 private:
-    /// Increment the refcount of a non-null object, then return the object
-    static PyObject* increment_reference(PyObject* obj) noexcept
-    {
-        Py_IncRef(obj);
-        return obj;
-    }
-
     /// Return the appropriate action for a infinity
     PyObject* inf_obj(PyObject* input) const noexcept
     {
@@ -248,7 +241,7 @@ private:
     ) const noexcept
     {
         if (value == Selectors::ALLOWED) {
-            return increment_reference(negative ? neg_selector : pos_selector);
+            return Py_NewRef(negative ? neg_selector : pos_selector);
         } else if (value == Selectors::RAISE) {
             PyErr_SetString(PyExc_ValueError, invalid_msg);
             return nullptr;
@@ -259,7 +252,7 @@ private:
             if (do_sign && negative && PyNumber_Check(value)) {
                 return PyNumber_Negative(value);
             } else {
-                return increment_reference(value);
+                return Py_NewRef(value);
             }
         }
     }
@@ -354,7 +347,7 @@ private:
         if (PyCallable_Check(actionable)) {
             return PyObject_CallFunctionObjArgs(actionable, input, nullptr);
         } else { // handles INPUT and a custom default value
-            return increment_reference(actionable);
+            return Py_NewRef(actionable);
         }
     }
 

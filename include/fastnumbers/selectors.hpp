@@ -53,10 +53,7 @@ struct Selectors {
     /// Increment a Python object's reference count if the object is not a selector
     static PyObject* incref(PyObject* obj) noexcept
     {
-        if (!Selectors::is_selector(obj)) {
-            Py_XINCREF(obj);
-        }
-        return obj;
+        return Selectors::is_selector(obj) ? obj : Py_XNewRef(obj);
     }
 
     /// Decrement a Python object's reference count if the object is not a selector

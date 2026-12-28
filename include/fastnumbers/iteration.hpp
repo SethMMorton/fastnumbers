@@ -226,8 +226,7 @@ public:
 
             // Now that we are here, we can free the iterator if it had been created,
             // and store the new sequence length.
-            Py_XDECREF(m_iterator);
-            m_iterator = nullptr;
+            Py_CLEAR(m_iterator);
             return (m_seq_size = PyList_GET_SIZE(m_fast_sequence));
         }
     }

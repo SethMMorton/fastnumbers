@@ -18,12 +18,10 @@ class Evaluator {
 public:
     /// Constructor from a Python object
     Evaluator(PyObject* obj, const UserOptions& options, const ParserT& parser) noexcept
-        : m_obj(obj)
+        : m_obj(Py_NewRef(obj))
         , m_parser(parser)
         , m_options(options)
-    {
-        Py_INCREF(m_obj);
-    }
+    { }
 
     // Other constructors, destructors, and assignment
     Evaluator(const Evaluator&) = delete;
@@ -32,12 +30,7 @@ public:
     ~Evaluator() { Py_DECREF(m_obj); }
 
     /// Assign a new object to analyze
-    void set_object(PyObject* obj) noexcept
-    {
-        Py_DECREF(m_obj);
-        m_obj = obj;
-        Py_INCREF(m_obj);
-    }
+    void set_object(PyObject* obj) noexcept { Py_SETREF(m_obj, Py_NewRef(obj)); }
 
     /// Access the user-given options for evaluating
     const UserOptions& options() const noexcept { return m_options; }

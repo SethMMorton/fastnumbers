@@ -349,9 +349,7 @@ PyObject* Parser::huge_string_to_int(
         return accumulator;
     }
     if (negate) {
-        PyObject* temp = PyNumber_Negative(accumulator);
-        Py_DECREF(accumulator);
-        accumulator = temp;
+        Py_SETREF(accumulator, PyNumber_Negative(accumulator));
     }
     return accumulator;
 
