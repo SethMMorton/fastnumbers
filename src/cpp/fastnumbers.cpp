@@ -1071,7 +1071,7 @@ static PyObject* fastnumbers_isintlike(
 }
 
 // Define the methods contained in this module
-static PyMethodDef FastnumbersMethods[] = {
+static PyMethodDef fastnumbers_methods[] = {
     { "try_real",
       (PyCFunction)fastnumbers_try_real,
       METH_FASTCALL | METH_KEYWORDS,
@@ -1157,15 +1157,13 @@ static PyMethodDef FastnumbersMethods[] = {
 };
 
 // Define the module interface
-static struct PyModuleDef moduledef = { PyModuleDef_HEAD_INIT,
-                                        "fastnumbers",
-                                        fastnumbers__doc__,
-                                        -1,
-                                        FastnumbersMethods,
-                                        nullptr,
-                                        nullptr,
-                                        nullptr,
-                                        nullptr };
+static struct PyModuleDef moduledef = {
+    .m_base = PyModuleDef_HEAD_INIT,
+    .m_name = "fastnumbers",
+    .m_doc = fastnumbers__doc__,
+    .m_size = -1,
+    .m_methods = fastnumbers_methods,
+};
 
 // Initiallize static objects
 PyObject* Selectors::POS_INFINITY = nullptr;
