@@ -134,6 +134,9 @@ def try_array(  # noqa: D417
         Follows the rules of Python's built-in :func:`int`; see it's
         documentation for your Python version. If given, the input
         **must** be of type *str*. Ignored if the *dtype* is not integral.
+    apply_sign_to_default : bool, optional
+        Apply the input sign to default values for *inf*, *nan*, *overflow*, and
+        *underflow*. Does not apply to callables. The default is *False*.
     allow_underscores : bool, optional
         Underscores are allowed in numeric literals and in strings passed to *int*
         or *float* (see PEP 515 for details on what is and is not allowed). You can
@@ -186,8 +189,15 @@ def try_array(  # noqa: D417
         >>> import numpy as np
         >>> try_array(["5", "3", "8"])
         array([5., 3., 8.])
-        >>> try_array(["1e1000", "1e-1000"], overflow=12.0, underflow=13.0)
+        >>> try_array(["1e1000", "-1e-1000"], overflow=12.0, underflow=13.0)
         array([12., 13.])
+        >>> try_array(
+        ...     ["1e1000", "-1e-1000"],
+        ...     overflow=12.0,
+        ...     underflow=13.0,
+        ...     apply_sign_to_default=True,
+        ... )
+        array([ 12., -13.])
         >>> output = np.empty(3, dtype=np.int32)
         >>> try_array(["5", "3", "8"], output=output)
         >>> np.array_equal(output, np.array([5, 3, 8], dtype=np.int32))

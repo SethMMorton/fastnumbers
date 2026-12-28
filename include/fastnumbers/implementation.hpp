@@ -25,7 +25,7 @@ public:
      */
     Implementation(const UserType ntype, const int base) noexcept
         : m_options(create_options_with_base(base))
-        , m_resolver(m_options.get_base())
+        , m_resolver(m_options)
         , m_ntype(ntype)
         , m_allowed_types(nullptr)
         , m_num_only(false)
@@ -44,7 +44,7 @@ public:
     /// Copy constructor makes sure to increment references
     Implementation(const Implementation& rhs) noexcept
         : m_options(rhs.m_options)
-        , m_resolver(rhs.m_resolver)
+        , m_resolver(rhs.m_resolver, m_options)
         , m_ntype(rhs.m_ntype)
         , m_allowed_types(Selectors::incref(rhs.m_allowed_types))
         , m_num_only(rhs.m_num_only)
@@ -55,7 +55,7 @@ public:
     /// Move constructor steals object, no need to re-increment
     Implementation(Implementation&& rhs) noexcept
         : m_options(std::move(rhs.m_options))
-        , m_resolver(std::move(rhs.m_resolver))
+        , m_resolver(std::move(rhs.m_resolver), m_options)
         , m_ntype(std::move(rhs.m_ntype))
         , m_allowed_types(std::exchange(rhs.m_allowed_types, nullptr))
         , m_num_only(std::exchange(rhs.m_num_only, false))
@@ -131,6 +131,12 @@ public:
 
     /// Set whether float to int conversion should include denoising
     void set_denoise(const bool val) noexcept { m_options.set_denoise(val); }
+
+    /// Set whether the input sign is applied to default replacement values
+    void set_apply_sign_to_default(const bool val) noexcept
+    {
+        m_options.set_apply_sign_to_default(val);
+    }
 
     /// Set whether we accept NaN
     void set_nan_allowed(const PyObject* val) noexcept(false)
@@ -286,6 +292,8 @@ PyObject* iter_iteration_impl(
  * \param on_fail The object specifying what action to take on conversion failure
  * \param on_overflow The object specifying what action to take on integer overflow
  * \param on_type_error The object specifying what action to take on type error
+ * \param apply_sign_to_default Whether or not the sign of the input is applied to a
+ * default value
  * \param allow_underscores Whether or not it is OK for numbers to contain underscores
  * \param allow_unicode_chars Whether or not it is OK to convert individual unicode
  * characters
@@ -301,6 +309,7 @@ void array_impl(
     PyObject* on_fail,
     PyObject* on_overflow,
     PyObject* on_type_error,
+    bool apply_sign_to_default,
     bool allow_underscores,
     bool allow_unicode_chars,
     const int base = std::numeric_limits<int>::min()

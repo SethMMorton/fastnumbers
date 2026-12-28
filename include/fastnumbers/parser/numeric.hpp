@@ -32,17 +32,19 @@ public:
         // the sign is used for numbers. Otherwise, we would have to spend
         // more effort getting the sign for all cases.
         if (flags & NumberType::Float && !(flags & NumberType::User)) {
-            set_negative(get_double() < 0);
+            set_negative(std::signbit(get_double()));
         }
     }
+    NumericParser(PyObject*, const UserOptions&&) = delete;
 
     // No default constructor
     NumericParser() = delete;
 
-    // Default copy/assignment/destruction
-    NumericParser(const NumericParser&) = default;
+    // Move construction is supported, but copying and assignment are not
+    NumericParser(const NumericParser&) = delete;
     NumericParser(NumericParser&&) = default;
-    NumericParser& operator=(const NumericParser&) = default;
+    NumericParser& operator=(const NumericParser&) = delete;
+    NumericParser& operator=(NumericParser&&) = delete;
     ~NumericParser() = default;
 
     /// Convert the stored object to a python int

@@ -16,45 +16,42 @@
  */
 class Resolver {
 public:
-    /// Default construct
-    Resolver()
-        : Resolver(10)
-    { }
-
-    /// Construct with a base
-    explicit Resolver(const int base) noexcept
-        : m_inf(Selectors::ALLOWED)
+    /// Construct with user options
+    /// Construct with user options
+    explicit Resolver(const UserOptions& options) noexcept
+        : m_options(options)
+        , m_inf(Selectors::ALLOWED)
         , m_nan(Selectors::ALLOWED)
         , m_underflow(Selectors::ALLOWED)
         , m_overflow(Selectors::ALLOWED)
         , m_fail(Selectors::RAISE)
         , m_type_error(Selectors::RAISE)
-        , m_base(base)
     { }
 
-    /// Copy constructor makes sure to increment references
-    Resolver(const Resolver& rhs) noexcept
-        : m_inf(Selectors::incref(rhs.m_inf))
+    /// Copy resolver actions while binding to the owner's options
+    Resolver(const Resolver& rhs, const UserOptions& options) noexcept
+        : m_options(options)
+        , m_inf(Selectors::incref(rhs.m_inf))
         , m_nan(Selectors::incref(rhs.m_nan))
         , m_underflow(Selectors::incref(rhs.m_underflow))
         , m_overflow(Selectors::incref(rhs.m_overflow))
         , m_fail(Selectors::incref(rhs.m_fail))
         , m_type_error(Selectors::incref(rhs.m_type_error))
-        , m_base(rhs.m_base)
     { }
 
-    /// Move constructor steals object, no need to re-increment
-    Resolver(Resolver&& rhs) noexcept
-        : m_inf(std::exchange(rhs.m_inf, nullptr))
+    /// Move resolver actions while binding to the owner's options
+    Resolver(Resolver&& rhs, const UserOptions& options) noexcept
+        : m_options(options)
+        , m_inf(std::exchange(rhs.m_inf, nullptr))
         , m_nan(std::exchange(rhs.m_nan, nullptr))
         , m_underflow(std::exchange(rhs.m_underflow, nullptr))
         , m_overflow(std::exchange(rhs.m_overflow, nullptr))
         , m_fail(std::exchange(rhs.m_fail, nullptr))
         , m_type_error(std::exchange(rhs.m_type_error, nullptr))
-        , m_base(std::exchange(rhs.m_base, 0))
     { }
 
-    // Assignment not allowed
+    Resolver(const Resolver&) = delete;
+    Resolver(Resolver&&) = delete;
     Resolver& operator=(const Resolver&) = delete;
 
     /// Destruct
@@ -175,6 +172,9 @@ public:
     }
 
 private:
+    /// The options owned by the associated Implementation
+    const UserOptions& m_options;
+
     /// The desired return action for infinity
     PyObject* m_inf;
 
@@ -192,9 +192,6 @@ private:
 
     /// The desired return action for invalid types
     PyObject* m_type_error;
-
-    /// Desired integer base - used in error message generation
-    int m_base;
 
 private:
     /// Increment the refcount of a non-null object, then return the object
@@ -258,7 +255,12 @@ private:
         } else if (PyCallable_Check(value)) {
             return PyObject_CallFunctionObjArgs(value, input, nullptr);
         } else { // handles INPUT and a custom default value
-            return increment_reference(value);
+            const bool do_sign = m_options.apply_sign_to_default();
+            if (do_sign && negative && PyNumber_Check(value)) {
+                return PyNumber_Negative(value);
+            } else {
+                return increment_reference(value);
+            }
         }
     }
 
@@ -395,7 +397,7 @@ private:
             PyErr_Format(
                 PyExc_ValueError,
                 "invalid literal for int() with base %d: %.200R",
-                m_base,
+                m_options.get_base(),
                 input
             );
             break;

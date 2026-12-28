@@ -574,6 +574,93 @@ class TestArguments:
             fastnumbers.float("5", "4")  # type: ignore[call-arg]
 
 
+class TestSigned:
+    funcs = ["try_float", "try_real_coerce_false"]
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    @parametrize(
+        "input_value, option",
+        [
+            ("inf", "inf"),
+            ("-inf", "inf"),
+            ("nan", "nan"),
+            ("-nan", "nan"),
+            ("1e1000", "overflow"),
+            ("-1e1000", "overflow"),
+            ("1e-1000", "underflow"),
+            ("-1e-1000", "underflow"),
+        ],
+    )
+    @parametrize(
+        "value",
+        [7608, decimal.Decimal("7608.5")],
+        ids=["int", "decimal"],
+    )
+    def test_try_functions_apply_sign(
+        self,
+        func: Callable[..., Any],
+        input_value: str,
+        option: str,
+        value: Any,
+    ) -> None:
+        options = {option: value}
+        actual = func(input_value, apply_sign_to_default=True, **options)
+
+        assert actual == (-value if input_value.startswith("-") else value)
+        assert type(actual) is type(value)
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    def test_negative_numeric_nan_applies_sign(self, func: Callable[..., Any]) -> None:
+        value = math.copysign(float("nan"), -1.0)
+        assert func(value, nan=7608, apply_sign_to_default=True) == -7608
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    @parametrize(
+        "input_value, option",
+        [("-nan", "nan"), ("-1e1000", "overflow")],
+    )
+    def test_apply_sign_to_default_is_false_by_default(
+        self, func: Callable[..., Any], input_value: str, option: str
+    ) -> None:
+        assert func(input_value, **{option: 7608}) == 7608
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    @parametrize(
+        "input_value, option",
+        [
+            ("-inf", "inf"),
+            ("-nan", "nan"),
+            ("-1e1000", "overflow"),
+            ("-1e-1000", "underflow"),
+        ],
+    )
+    def test_callable_replacements_ignore_apply_sign_to_default(
+        self, func: Callable[..., Any], input_value: str, option: str
+    ) -> None:
+        def replacement(_: Any) -> int:
+            return 7608
+
+        result = func(input_value, apply_sign_to_default=True, **{option: replacement})
+
+        assert result == 7608
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    @parametrize("input_value, expected_sign", [("1e-1000", 1.0), ("-1e-1000", -1.0)])
+    def test_underflow_zero_replacement_preserves_input_sign(
+        self, func: Callable[..., Any], input_value: str, expected_sign: float
+    ) -> None:
+        result = func(input_value, underflow=0.0, apply_sign_to_default=True)
+        assert math.copysign(1.0, result) == expected_sign
+
+    @parametrize("func", get_funcs(funcs), ids=funcs)
+    def test_no_sign_is_applied_to_non_numeric_input(
+        self, func: Callable[..., Any]
+    ) -> None:
+        expected = "some string"
+        result = func("-1e1000", overflow="some string", apply_sign_to_default=True)
+        assert result == expected
+
+
 class TestSelectors:
     """Ensure that the mode selectors behave as expected"""
 

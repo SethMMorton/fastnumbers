@@ -22,3 +22,4 @@ using AnyParser = std::variant<CharacterParser, UnicodeParser, NumericParser>;
 AnyParser extract_parser(
     PyObject* obj, Buffer& buffer, const UserOptions& options
 ) noexcept(false);
+AnyParser extract_parser(PyObject*, Buffer&, const UserOptions&&) = delete;

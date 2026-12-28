@@ -51,9 +51,11 @@ public:
     Parser(const UserOptions& options) noexcept
         : Parser(ParserType::NUMERIC, options)
     { }
-    Parser(const Parser&) = default;
+    Parser(const UserOptions&&) = delete;
+    Parser(const Parser&) = delete;
     Parser(Parser&&) = default;
-    Parser& operator=(const Parser&) = default;
+    Parser& operator=(const Parser&) = delete;
+    Parser& operator=(Parser&&) = delete;
     virtual ~Parser() = default;
 
     /// What type of parser is this?
@@ -152,6 +154,7 @@ protected:
         , m_explicit_base_allowed(explicit_base_allowed)
         , m_options(options)
     { }
+    Parser(const ParserType, const UserOptions&&, const bool = false) = delete;
 
     /// Cache the number type
     void set_number_type(const NumberFlags ntype) noexcept { m_number_type = ntype; }
@@ -182,7 +185,7 @@ private:
     bool m_explicit_base_allowed;
 
     /// Hold the parser options
-    UserOptions m_options;
+    const UserOptions& m_options;
 
 protected:
     /// Helper for casting but first checking for integer overflow

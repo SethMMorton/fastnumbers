@@ -26,14 +26,18 @@ public:
         const UserOptions& options,
         const bool explict_base_allowed = true
     ) noexcept;
+    CharacterParser(
+        const char*, const std::size_t, const UserOptions&&, const bool = true
+    ) = delete;
 
     // No default constructor
     CharacterParser() = delete;
 
-    // Default copy/assignment and desctructor
-    CharacterParser(const CharacterParser&) = default;
+    // Move construction is supported, but copying and assignment are not
+    CharacterParser(const CharacterParser&) = delete;
     CharacterParser(CharacterParser&&) = default;
-    CharacterParser& operator=(const CharacterParser&) = default;
+    CharacterParser& operator=(const CharacterParser&) = delete;
+    CharacterParser& operator=(CharacterParser&&) = delete;
     ~CharacterParser() = default;
 
     /// Convert the stored object to a python int

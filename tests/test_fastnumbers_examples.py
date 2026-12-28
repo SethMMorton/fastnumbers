@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import math
-from typing import cast
+from typing import TypedDict, cast
 
 import pytest
 
@@ -49,6 +49,13 @@ class PerformInt:
 class FloatationDevice:
     def __float__(self) -> float:
         return 3.14159
+
+
+class Signed(TypedDict):
+    apply_sign_to_default: bool
+
+
+signed = Signed(apply_sign_to_default=True)
 
 
 def test_try_real() -> None:
@@ -103,16 +110,24 @@ def test_try_real() -> None:
     # 16. Infinity
     assert fastnumbers.try_real("inf") == float("inf")
     assert fastnumbers.try_real("-iNFinity") == float("-inf")
-    assert fastnumbers.try_real("-iNFinity", inf=7608) == 7608
+    assert fastnumbers.try_real("-iNFinity", inf=76) == 76
+    assert fastnumbers.try_real("iNFinity", inf=76, **signed) == 76
+    assert fastnumbers.try_real("-iNFinity", inf=76, **signed) == -76
     # 17. NaN
     assert math.isnan(cast("float", fastnumbers.try_real("nan")))
     assert math.isnan(cast("float", fastnumbers.try_real("-NaN")))
     assert fastnumbers.try_real("-NaN", nan=0) == 0
+    assert fastnumbers.try_real("NaN", nan=76, **signed) == 76
+    assert fastnumbers.try_real("-NaN", nan=76, **signed) == -76
     # 18. Float overflow and underflow
     assert fastnumbers.try_real("1e1000", overflow=0) == 10**1000
     assert fastnumbers.try_real("1e1000", overflow=0, coerce=False) == 0
+    assert fastnumbers.try_real("1e1000", overflow=76, **signed, coerce=False) == 76
+    assert fastnumbers.try_real("-1e1000", overflow=76, **signed, coerce=False) == -76
     assert fastnumbers.try_real("1e-1000", underflow=1) == 0
     assert fastnumbers.try_real("1e-1000", underflow=1, coerce=False) == 1
+    assert fastnumbers.try_real("1e-1000", underflow=76, **signed, coerce=False) == 76
+    assert fastnumbers.try_real("-1e-1000", underflow=76, **signed, coerce=False) == -76
     # 19. Sign/'e'/'.' only
     assert fastnumbers.try_real("+") == "+"
     assert fastnumbers.try_real("-") == "-"
@@ -191,13 +206,21 @@ def test_try_float() -> None:
     assert fastnumbers.try_float("inf") == float("inf")
     assert fastnumbers.try_float("-iNFinity") == float("-inf")
     assert fastnumbers.try_float("-iNFinity", inf=523.0) == 523.0
+    assert fastnumbers.try_float("iNFinity", inf=76, **signed) == 76
+    assert fastnumbers.try_float("-iNFinity", inf=76, **signed) == -76
     # 17. NaN
     assert math.isnan(cast("float", fastnumbers.try_float("nAn")))
     assert math.isnan(cast("float", fastnumbers.try_float("-NaN")))
     assert fastnumbers.try_float("-NaN", nan=0.0) == 0.0
+    assert fastnumbers.try_float("NaN", nan=76, **signed) == 76
+    assert fastnumbers.try_float("-NaN", nan=76, **signed) == -76
     # 18. Float overflow and underflow
     assert fastnumbers.try_float("1e1000", overflow=0.0) == 0.0
+    assert fastnumbers.try_float("1e1000", overflow=76, **signed) == 76
+    assert fastnumbers.try_float("-1e1000", overflow=76, **signed) == -76
     assert fastnumbers.try_float("1e-1000", underflow=1.0) == 1.0
+    assert fastnumbers.try_float("1e-1000", underflow=76, **signed) == 76
+    assert fastnumbers.try_float("-1e-1000", underflow=76, **signed) == -76
     # 19. Sign/'e'/'.' only
     assert fastnumbers.try_float("+") == "+"
     assert fastnumbers.try_float("-") == "-"

@@ -57,8 +57,10 @@ public:
     {
         // Get the payload no matter which parser was returned
         RawPayload<T> payload;
+        bool is_negative = false;
         std::visit(
-            [&payload, this](const auto& parser) {
+            [&payload, &is_negative, this](const auto& parser) {
+                is_negative = parser.is_negative();
                 if (parser.parser_type() == ParserType::UNICODE
                     && !m_options.allow_unicode()) {
                     payload = ErrorType::BAD_VALUE;
@@ -73,36 +75,41 @@ public:
         // case of the value being NaN or INF and requiring a replacement.
         auto handle_value = [&](const T value) -> T {
             if constexpr (std::is_floating_point_v<T>) {
+                const bool replacement_is_negative = is_negative || std::signbit(value);
                 const bool replace_nan = !std::holds_alternative<std::monostate>(m_nan);
                 const bool replace_inf = !std::holds_alternative<std::monostate>(m_inf);
                 if (std::isnan(value) && replace_nan) {
-                    return replace_value(ReplaceType::NAN_, input);
+                    return replace_value(
+                        ReplaceType::NAN_, input, replacement_is_negative
+                    );
                 } else if (std::isinf(value) && replace_inf) {
-                    return replace_value(ReplaceType::INF_, input);
+                    return replace_value(
+                        ReplaceType::INF_, input, replacement_is_negative
+                    );
                 }
             }
             return value;
         };
 
         // Function to call the appropriate error handler if an error occured.
-        auto handle_error = [this, input](const ErrorType err) -> T {
+        auto handle_error = [&](const ErrorType err) -> T {
             if constexpr (std::is_floating_point_v<T>) {
                 if (err == ErrorType::POS_OVERFLOW) {
                     return std::holds_alternative<std::monostate>(m_overflow)
                         ? std::numeric_limits<T>::infinity()
-                        : replace_value(ReplaceType::OVERFLOW_, input);
+                        : replace_value(ReplaceType::OVERFLOW_, input, is_negative);
                 } else if (err == ErrorType::NEG_OVERFLOW) {
                     return std::holds_alternative<std::monostate>(m_overflow)
                         ? -std::numeric_limits<T>::infinity()
-                        : replace_value(ReplaceType::OVERFLOW_, input);
+                        : replace_value(ReplaceType::OVERFLOW_, input, is_negative);
                 } else if (err == ErrorType::POS_UNDERFLOW) {
                     return std::holds_alternative<std::monostate>(m_underflow)
                         ? T { 0 }
-                        : replace_value(ReplaceType::UNDERFLOW_, input);
+                        : replace_value(ReplaceType::UNDERFLOW_, input, is_negative);
                 } else if (err == ErrorType::NEG_UNDERFLOW) {
                     return std::holds_alternative<std::monostate>(m_underflow)
                         ? -T { 0 }
-                        : replace_value(ReplaceType::UNDERFLOW_, input);
+                        : replace_value(ReplaceType::UNDERFLOW_, input, is_negative);
                 }
             }
 
@@ -237,7 +244,7 @@ private:
     };
 
     /// Hold the evaluator options
-    UserOptions m_options;
+    const UserOptions& m_options;
 
     /// A buffer into which to store text data
     Buffer m_buffer;
@@ -294,7 +301,9 @@ private:
      * \return The C number after replacement
      * \throw exception_is_set If a Python exception is set and needs to be raised
      */
-    T replace_value(ReplaceType key, PyObject* input) const noexcept(false)
+    T replace_value(
+        ReplaceType key, PyObject* input, const bool is_negative = false
+    ) const noexcept(false)
     {
         // Function to raise a Python exception on error
         auto raise_exception = [input, key](std::monostate) -> T {
@@ -330,10 +339,11 @@ private:
         // on the stored type is to use std::visit, which will execute the correct
         // logic based on the overload that best matches the type currently stored
         // in the variant. What each action does is annotated above.
+        const bool apply_sign = m_options.apply_sign_to_default();
         return std::visit(
             overloaded {
-                [](const T arg) -> T {
-                    return arg;
+                [apply_sign, is_negative](const T arg) -> T {
+                    return (apply_sign && is_negative) ? -arg : arg;
                 },
                 [this, input, key](PyObject* arg) -> T {
                     return call_python_convert_result(arg, input, key);
