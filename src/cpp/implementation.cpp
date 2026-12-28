@@ -301,7 +301,7 @@ static PyMethodDef fastnumbers_iterator_methods[] = {
       (PyCFunction)FastnumbersIterator::len_guess,
       METH_NOARGS,
       "Get a length guess for the fastnumbers iterator" },
-    { NULL, NULL } /* sentinel */
+    { nullptr, nullptr } /* sentinel */
 };
 
 /// The fastnumbers iterator type object definition
