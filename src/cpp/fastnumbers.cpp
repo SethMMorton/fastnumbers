@@ -161,7 +161,7 @@ static PyObject* fastnumbers_try_real(
     bool denoise = false;
     bool allow_underscores = false;
     bool allow_unicode_chars = true;
-    bool apply_sign_to_default = false;
+    bool apply_sign_on_replace = false;
     PyObject* map = Py_False;
 
     // Read the function argument
@@ -177,7 +177,7 @@ static PyObject* fastnumbers_try_real(
                            "$on_type_error", false, &on_type_error,
                            "$coerce", true, &coerce,
                            "$denoise", true, &denoise,
-                           "$apply_sign_to_default", true, &apply_sign_to_default,
+                           "$apply_sign_on_replace", true, &apply_sign_on_replace,
                            "$allow_underscores", true, &allow_underscores,
                            "$allow_unicode_chars", true, &allow_unicode_chars,
                            "$map", false, &map,
@@ -198,7 +198,7 @@ static PyObject* fastnumbers_try_real(
         impl.set_underflow_action(underflow);
         impl.set_coerce(coerce);
         impl.set_denoise(denoise);
-        impl.set_apply_sign_to_default(apply_sign_to_default);
+        impl.set_apply_sign_on_replace(apply_sign_on_replace);
         impl.set_underscores_allowed(allow_underscores);
         impl.set_unicode_allowed(allow_unicode_chars);
         auto convert = [impl = std::move(impl)](PyObject* x) -> PyObject* {
@@ -224,7 +224,7 @@ static PyObject* fastnumbers_try_float(
     PyObject* on_type_error = Selectors::RAISE;
     bool allow_underscores = false;
     bool allow_unicode_chars = true;
-    bool apply_sign_to_default = false;
+    bool apply_sign_on_replace = false;
     PyObject* map = Py_False;
 
     // Read the function arguments
@@ -238,7 +238,7 @@ static PyObject* fastnumbers_try_float(
                            "$underflow", false, &underflow,
                            "$on_fail", false, &on_fail,
                            "$on_type_error", false, &on_type_error,
-                           "$apply_sign_to_default", true, &apply_sign_to_default,
+                           "$apply_sign_on_replace", true, &apply_sign_on_replace,
                            "$allow_underscores", true, &allow_underscores,
                            "$allow_unicode_chars", true, &allow_unicode_chars,
                            "$map", false, &map,
@@ -257,7 +257,7 @@ static PyObject* fastnumbers_try_float(
         impl.set_nan_action(nan);
         impl.set_overflow_action(overflow);
         impl.set_underflow_action(underflow);
-        impl.set_apply_sign_to_default(apply_sign_to_default);
+        impl.set_apply_sign_on_replace(apply_sign_on_replace);
         impl.set_underscores_allowed(allow_underscores);
         impl.set_unicode_allowed(allow_unicode_chars);
         auto convert = [impl = std::move(impl)](PyObject* x) -> PyObject* {
@@ -381,7 +381,7 @@ static PyObject* fastnumbers_array(
     PyObject* on_overflow = Selectors::RAISE;
     PyObject* on_type_error = Selectors::RAISE;
     PyObject* pybase = nullptr;
-    bool apply_sign_to_default = false;
+    bool apply_sign_on_replace = false;
     bool allow_underscores = false;
     bool allow_unicode_chars = true;
 
@@ -399,7 +399,7 @@ static PyObject* fastnumbers_array(
                            "$on_overflow", false, &on_overflow,
                            "$on_type_error", false, &on_type_error,
                            "$base", false, &pybase,
-                           "$apply_sign_to_default", true, &apply_sign_to_default,
+                           "$apply_sign_on_replace", true, &apply_sign_on_replace,
                            "$allow_underscores", true, &allow_underscores,
                            "$allow_unicode_chars", true, &allow_unicode_chars,
                            nullptr, false, nullptr
@@ -418,7 +418,7 @@ static PyObject* fastnumbers_array(
             on_fail,
             on_overflow,
             on_type_error,
-            apply_sign_to_default,
+            apply_sign_on_replace,
             allow_underscores,
             allow_unicode_chars,
             assess_integer_base_input(pybase)

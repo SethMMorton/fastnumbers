@@ -255,7 +255,7 @@ private:
         } else if (PyCallable_Check(value)) {
             return PyObject_CallFunctionObjArgs(value, input, nullptr);
         } else { // handles INPUT and a custom default value
-            const bool do_sign = m_options.apply_sign_to_default();
+            const bool do_sign = m_options.apply_sign_on_replace();
             if (do_sign && negative && PyNumber_Check(value)) {
                 return PyNumber_Negative(value);
             } else {

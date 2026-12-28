@@ -604,7 +604,7 @@ class TestSigned:
         value: Any,
     ) -> None:
         options = {option: value}
-        actual = func(input_value, apply_sign_to_default=True, **options)
+        actual = func(input_value, apply_sign_on_replace=True, **options)
 
         assert actual == (-value if input_value.startswith("-") else value)
         assert type(actual) is type(value)
@@ -612,14 +612,14 @@ class TestSigned:
     @parametrize("func", get_funcs(funcs), ids=funcs)
     def test_negative_numeric_nan_applies_sign(self, func: Callable[..., Any]) -> None:
         value = math.copysign(float("nan"), -1.0)
-        assert func(value, nan=7608, apply_sign_to_default=True) == -7608
+        assert func(value, nan=7608, apply_sign_on_replace=True) == -7608
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
     @parametrize(
         "input_value, option",
         [("-nan", "nan"), ("-1e1000", "overflow")],
     )
-    def test_apply_sign_to_default_is_false_by_default(
+    def test_apply_sign_on_replace_is_false_by_default(
         self, func: Callable[..., Any], input_value: str, option: str
     ) -> None:
         assert func(input_value, **{option: 7608}) == 7608
@@ -634,13 +634,13 @@ class TestSigned:
             ("-1e-1000", "underflow"),
         ],
     )
-    def test_callable_replacements_ignore_apply_sign_to_default(
+    def test_callable_replacements_ignore_apply_sign_on_replace(
         self, func: Callable[..., Any], input_value: str, option: str
     ) -> None:
         def replacement(_: Any) -> int:
             return 7608
 
-        result = func(input_value, apply_sign_to_default=True, **{option: replacement})
+        result = func(input_value, apply_sign_on_replace=True, **{option: replacement})
 
         assert result == 7608
 
@@ -649,7 +649,7 @@ class TestSigned:
     def test_underflow_zero_replacement_preserves_input_sign(
         self, func: Callable[..., Any], input_value: str, expected_sign: float
     ) -> None:
-        result = func(input_value, underflow=0.0, apply_sign_to_default=True)
+        result = func(input_value, underflow=0.0, apply_sign_on_replace=True)
         assert math.copysign(1.0, result) == expected_sign
 
     @parametrize("func", get_funcs(funcs), ids=funcs)
@@ -657,7 +657,7 @@ class TestSigned:
         self, func: Callable[..., Any]
     ) -> None:
         expected = "some string"
-        result = func("-1e1000", overflow="some string", apply_sign_to_default=True)
+        result = func("-1e1000", overflow="some string", apply_sign_on_replace=True)
         assert result == expected
 
 

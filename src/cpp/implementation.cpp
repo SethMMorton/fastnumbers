@@ -399,8 +399,8 @@ struct ArrayImpl {
     /// The action to take if input is of incorrect type
     PyObject* m_on_type_error;
 
-    /// Whether or not the input's sign is applied to default values
-    bool m_apply_sign_to_default;
+    /// Whether the input's sign is applied to replacement values
+    bool m_apply_sign_on_replace;
 
     /// Whether or not to allow underscores in strings
     bool m_allow_underscores;
@@ -422,7 +422,7 @@ struct ArrayImpl {
         options.set_base(m_base);
         options.set_underscores_allowed(m_allow_underscores);
         options.set_unicode_allowed(m_allow_unicode_chars);
-        options.set_apply_sign_to_default(m_apply_sign_to_default);
+        options.set_apply_sign_on_replace(m_apply_sign_on_replace);
 
         // Define how a Python object can be converted into a C number type
         CTypeExtractor<T> extractor(options);
@@ -502,7 +502,7 @@ void array_impl(
     PyObject* on_fail,
     PyObject* on_overflow,
     PyObject* on_type_error,
-    bool apply_sign_to_default,
+    bool apply_sign_on_replace,
     bool allow_underscores,
     bool allow_unicode_chars,
     int base
@@ -537,7 +537,7 @@ void array_impl(
         on_fail,
         on_overflow,
         on_type_error,
-        apply_sign_to_default,
+        apply_sign_on_replace,
         allow_underscores,
         allow_unicode_chars,
         base,

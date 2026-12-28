@@ -270,7 +270,7 @@ class TestReplacements:
             "nan": 10,
             "overflow": 10,
             "underflow": 10,
-            "apply_sign_to_default": True,
+            "apply_sign_on_replace": True,
         }
         result = fastnumbers.try_array(given, dtype=np.float64, **kwargs)  # type: ignore[call-overload]
         assert list(result) == [10.0, -10.0] * 6
@@ -436,7 +436,7 @@ class TestReplacements:
 
     def test_signed_zero_replacement_follows_input_sign(self) -> None:
         given = ["1e-1000", "-1e-1000"]
-        kwargs = {"underflow": 0.0, "apply_sign_to_default": True}
+        kwargs = {"underflow": 0.0, "apply_sign_on_replace": True}
         result = fastnumbers.try_array(given, dtype=np.float64, **kwargs)  # type: ignore[call-overload]
         assert [bool(np.signbit(value)) for value in result] == [False, True]
 
@@ -449,11 +449,11 @@ class TestReplacements:
             ("-1e-1000", "underflow"),
         ],
     )
-    def test_callable_replacements_ignore_apply_sign_to_default(
+    def test_callable_replacements_ignore_apply_sign_on_replace(
         self, input_value: str, option: str
     ) -> None:
         given = [input_value]
-        kwargs = {option: lambda _: 10, "apply_sign_to_default": True}
+        kwargs = {option: lambda _: 10, "apply_sign_on_replace": True}
         result = fastnumbers.try_array(given, dtype=np.float64, **kwargs)  # type: ignore[call-overload]
         assert list(result) == [10.0]
 

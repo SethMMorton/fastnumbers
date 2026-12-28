@@ -27,7 +27,7 @@ public:
         , m_underscore_allowed(false)
         , m_coerce(false)
         , m_denoise(false)
-        , m_apply_sign_to_default(false)
+        , m_apply_sign_on_replace(false)
         , m_nan_allowed_str(false)
         , m_nan_allowed_num(false)
         , m_inf_allowed_str(false)
@@ -71,14 +71,14 @@ public:
     /// Indicate if we are allowing denoise for float to int
     bool do_denoise() const noexcept { return m_denoise; }
 
-    /// Set whether the input sign is applied to default replacement values
-    void set_apply_sign_to_default(const bool apply_sign_to_default) noexcept
+    /// Set whether the input sign is applied to replacement values
+    void set_apply_sign_on_replace(const bool apply_sign_on_replace) noexcept
     {
-        m_apply_sign_to_default = apply_sign_to_default;
+        m_apply_sign_on_replace = apply_sign_on_replace;
     }
 
-    /// Indicate if the input sign should be applied to default replacement values
-    bool apply_sign_to_default() const noexcept { return m_apply_sign_to_default; }
+    /// Indicate if the input sign should be applied to replacement values
+    bool apply_sign_on_replace() const noexcept { return m_apply_sign_on_replace; }
 
     /// Tell the analyzer if NaN is allowed when type checking
     void set_nan_allowed(const bool nan_allowed) noexcept
@@ -188,8 +188,8 @@ private:
     /// due to floating-point representations
     bool m_denoise;
 
-    /// Whether to apply the input sign to default replacement values
-    bool m_apply_sign_to_default;
+    /// Whether to apply the input sign to replacement values
+    bool m_apply_sign_on_replace;
 
     /// Whether or not an NaN is allowed for strings
     bool m_nan_allowed_str;

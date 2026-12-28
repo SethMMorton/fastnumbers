@@ -132,7 +132,7 @@ Error-Handling Functions
     >>> # Toggle whether the inf/nan sign is applied to the replacement value
     >>> try_float('-inf', inf=5.0)
     5.0
-    >>> try_float('-inf', inf=5.0, apply_sign_to_default=True)
+    >>> try_float('-inf', inf=5.0, apply_sign_on_replace=True)
     -5.0
     >>>
     >>> # The default built-in float behavior can be triggered with
@@ -409,16 +409,17 @@ As a user, you may wish to return different resuts for these cases.
 Possible choices are ``ALLOWED`` (return the standard return value),
 ``INPUT`` (return the original input as-is), ``RAISE`` (raise ``ValueError``),
 a callable (called with the input), or a replacement value. Replacement
-values are returned as given by default. Set ``apply_sign_to_default=True``
-to apply the input sign to a replacement value:
+Replacement values are returned unchanged unless ``apply_sign_on_replace=True``
+is set, which applies the input sign to the replacement value. Callable
+replacements are not modified:
 
 .. code-block:: python
 
     >>> try_float('-1e1000', overflow=25.0)
     25.0
-    >>> try_float('-1e1000', overflow=25.0, apply_sign_to_default=True)
+    >>> try_float('-1e1000', overflow=25.0, apply_sign_on_replace=True)
     -25.0
-    >>> try_float('-1e-1000', underflow=25.0, apply_sign_to_default=True)
+    >>> try_float('-1e-1000', underflow=25.0, apply_sign_on_replace=True)
     -25.0
 
 Though, in practice, it is assumed that a more common use-case of the ``overflow``

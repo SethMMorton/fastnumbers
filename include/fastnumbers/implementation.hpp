@@ -132,10 +132,10 @@ public:
     /// Set whether float to int conversion should include denoising
     void set_denoise(const bool val) noexcept { m_options.set_denoise(val); }
 
-    /// Set whether the input sign is applied to default replacement values
-    void set_apply_sign_to_default(const bool val) noexcept
+    /// Set whether the input sign is applied to replacement values
+    void set_apply_sign_on_replace(const bool val) noexcept
     {
-        m_options.set_apply_sign_to_default(val);
+        m_options.set_apply_sign_on_replace(val);
     }
 
     /// Set whether we accept NaN
@@ -292,8 +292,7 @@ PyObject* iter_iteration_impl(
  * \param on_fail The object specifying what action to take on conversion failure
  * \param on_overflow The object specifying what action to take on integer overflow
  * \param on_type_error The object specifying what action to take on type error
- * \param apply_sign_to_default Whether or not the sign of the input is applied to a
- * default value
+ * \param apply_sign_on_replace Whether the input's sign is applied to replacements
  * \param allow_underscores Whether or not it is OK for numbers to contain underscores
  * \param allow_unicode_chars Whether or not it is OK to convert individual unicode
  * characters
@@ -309,7 +308,7 @@ void array_impl(
     PyObject* on_fail,
     PyObject* on_overflow,
     PyObject* on_type_error,
-    bool apply_sign_to_default,
+    bool apply_sign_on_replace,
     bool allow_underscores,
     bool allow_unicode_chars,
     const int base = std::numeric_limits<int>::min()

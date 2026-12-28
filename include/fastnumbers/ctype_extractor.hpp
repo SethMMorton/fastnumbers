@@ -339,7 +339,7 @@ private:
         // on the stored type is to use std::visit, which will execute the correct
         // logic based on the overload that best matches the type currently stored
         // in the variant. What each action does is annotated above.
-        const bool apply_sign = m_options.apply_sign_to_default();
+        const bool apply_sign = m_options.apply_sign_on_replace();
         return std::visit(
             overloaded {
                 [apply_sign, is_negative](const T arg) -> T {

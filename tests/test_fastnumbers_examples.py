@@ -52,10 +52,10 @@ class FloatationDevice:
 
 
 class Signed(TypedDict):
-    apply_sign_to_default: bool
+    apply_sign_on_replace: bool
 
 
-signed = Signed(apply_sign_to_default=True)
+signed = Signed(apply_sign_on_replace=True)
 
 
 def test_try_real() -> None:
