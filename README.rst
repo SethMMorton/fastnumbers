@@ -409,9 +409,9 @@ As a user, you may wish to return different resuts for these cases.
 Possible choices are ``ALLOWED`` (return the standard return value),
 ``INPUT`` (return the original input as-is), ``RAISE`` (raise ``ValueError``),
 a callable (called with the input), or a replacement value. Replacement
-Replacement values are returned unchanged unless ``apply_sign_on_replace=True``
-is set, which applies the input sign to the replacement value. Callable
-replacements are not modified:
+values are returned unchanged unless ``apply_sign_on_replace=True`` is set,
+which applies the input sign to the replacement value. Callable replacements
+are not modified:
 
 .. code-block:: python
 
