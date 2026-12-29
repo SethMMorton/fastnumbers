@@ -111,15 +111,16 @@ create_consider(const bool str_only, const bool num_only) noexcept
  * \param mapval The value of map given on input
  * \return Either PyList_Type, Py_True, or Py_False
  */
-static inline PyObject* normalize_map(PyObject* mapval) noexcept
+static inline PyObject* normalize_map(PyObject* mapval) noexcept(false)
 {
     if (mapval == (PyObject*)&PyList_Type) {
         return mapval;
-    } else if (PyObject_IsTrue(mapval)) {
-        return Py_True;
-    } else {
-        return Py_False;
     }
+    const int truthy = PyObject_IsTrue(mapval);
+    if (truthy < 0) {
+        throw exception_is_set();
+    }
+    return truthy ? Py_True : Py_False;
 }
 
 /**

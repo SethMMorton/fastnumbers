@@ -41,6 +41,18 @@ Unreleased
   [#91](https://github.com/SethMMorton/fastnumbers/pull/91))
 - Preserve integer precision in `try_real` and `try_forceint` when parsing
   large integer strings containing underscores with `allow_underscores=True`
+- Fixed `map=list` leaking a reference to every converted element when the
+  input has no length hint (e.g. generators)
+  (issue [#101](https://github.com/SethMMorton/fastnumbers/issues/101))
+- Fixed `map=list` returning a list with `NULL` items when the input's
+  `__length_hint__` is larger than the number of items it produces
+  (issue [#101](https://github.com/SethMMorton/fastnumbers/issues/101))
+- Fixed `map=list` leaking the partially built list when conversion or
+  iteration raises an exception
+  (issue [#101](https://github.com/SethMMorton/fastnumbers/issues/101))
+- Fixed a `SystemError` instead of the original exception when the
+  `__bool__` of a value passed to `map` or a boolean option raises
+  (issue [#101](https://github.com/SethMMorton/fastnumbers/issues/101))
 
 ### Removed
 

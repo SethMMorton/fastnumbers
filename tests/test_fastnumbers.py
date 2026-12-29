@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import decimal
 import fractions
+import gc
 import math
 import random
 import re
 import sys
 import unicodedata
+import weakref
 from functools import partial
 from itertools import combinations
 from typing import (
@@ -390,6 +392,40 @@ def long_string_to_int(x: str | bytes) -> int:
     return res
 
 
+class BadBool:
+    def __bool__(self) -> bool:
+        msg = "no bool for you"
+        raise ValueError(msg)
+
+
+class HintedIterator:
+    """An iterator with a custom length hint, optionally failing at the end"""
+
+    def __init__(self, items: list[Any], hint: int, *, fail: bool = False) -> None:
+        self.it = iter(items)
+        self.hint = hint
+        self.fail = fail
+
+    def __iter__(self) -> HintedIterator:
+        return self
+
+    def __length_hint__(self) -> int:
+        return self.hint
+
+    def __next__(self) -> Any:
+        try:
+            return next(self.it)
+        except StopIteration:
+            if self.fail:
+                msg = "Fëanor"
+                raise RuntimeError(msg) from None
+            raise
+
+
+class Marker:
+    """A weak-referenceable object to detect leaks"""
+
+
 class DumbFloatClass:
     def __float__(self) -> NoReturn:
         msg = "something here might go wrong"
@@ -572,6 +608,21 @@ class TestArguments:
         msg = r"takes from 0 to 1 positional arguments but 2 were given"
         with pytest.raises(TypeError, match=msg):
             fastnumbers.float("5", "4")  # type: ignore[call-arg]
+
+    @parametrize(
+        "kwargs",
+        [
+            {"map": BadBool()},
+            {"coerce": BadBool()},
+            {"denoise": BadBool()},
+            {"allow_underscores": BadBool()},
+        ],
+    )
+    def test_bool_argument_exception_is_propagated(
+        self, kwargs: dict[str, Any]
+    ) -> None:
+        with pytest.raises(ValueError, match="no bool for you"):
+            fastnumbers.try_real(["1"], **kwargs)
 
 
 class TestSigned:
@@ -2655,3 +2706,59 @@ class TestMappingFunctions:
         expected = [5]
         result = list(func(style([("Fëanor",)]), on_type_error=5))
         assert result == expected
+
+    @parametrize(
+        "func",
+        [
+            partial(fastnumbers.try_real, map=list),
+            partial(fastnumbers.try_float, map=list),
+            partial(fastnumbers.try_int, map=list),
+            partial(fastnumbers.try_forceint, map=list),
+        ],
+    )
+    def test_mapping_list_does_not_leak_generator_items(
+        self, func: ConversionFuncs
+    ) -> None:
+        """Items appended past the length hint must not hold an extra reference"""
+        values = ["123456789", "987654321"]
+        from_list = func(values)
+        from_generator = func(x for x in values)
+        assert from_generator == from_list
+        for a, b in zip(from_generator, from_list, strict=True):
+            assert a is not b
+            assert sys.getrefcount(a) == sys.getrefcount(b)
+
+    @parametrize(
+        "func",
+        [
+            partial(fastnumbers.try_real, map=list),
+            partial(fastnumbers.try_float, map=list),
+            partial(fastnumbers.try_int, map=list),
+            partial(fastnumbers.try_forceint, map=list),
+        ],
+    )
+    @parametrize("hint", [3, 100])
+    def test_mapping_list_with_too_large_length_hint(
+        self, func: ConversionFuncs, hint: int
+    ) -> None:
+        result = func(HintedIterator(["0", "1"], hint))
+        assert result == [0, 1]
+        assert len(result) == 2
+
+    @parametrize("hint", [0, 10])
+    def test_mapping_list_releases_list_on_error(self, hint: int) -> None:
+        refs: list[weakref.ref[Marker]] = []
+
+        def on_fail(_: Any) -> Marker:
+            marker = Marker()
+            refs.append(weakref.ref(marker))
+            return marker
+
+        with pytest.raises(RuntimeError, match="Fëanor"):
+            fastnumbers.try_real(
+                HintedIterator(["x", "y"], hint, fail=True), map=list, on_fail=on_fail
+            )
+        # The on_fail results were only held by the partially built list
+        gc.collect()
+        assert len(refs) == 2
+        assert all(ref() is None for ref in refs)
