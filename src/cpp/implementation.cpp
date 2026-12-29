@@ -68,8 +68,7 @@ PyObject* Implementation::query_type(PyObject* input) const noexcept(false)
     }
 
     // Return the type of the input
-    Py_IncRef(found_type);
-    return found_type;
+    return Py_NewRef(found_type);
 }
 
 void Implementation::set_consider(const PyObject* val) noexcept(false)
@@ -302,40 +301,22 @@ static PyMethodDef fastnumbers_iterator_methods[] = {
       (PyCFunction)FastnumbersIterator::len_guess,
       METH_NOARGS,
       "Get a length guess for the fastnumbers iterator" },
-    { NULL, NULL } /* sentinel */
+    { nullptr, nullptr } /* sentinel */
 };
 
 /// The fastnumbers iterator type object definition
 PyTypeObject FastnumbersIteratorType = {
-    PyVarObject_HEAD_INIT(&PyType_Type, 0) "fastnumbers_iterator", /* tp_name */
-    sizeof(FastnumbersIterator), /* tp_basicsize */
-    0, /* tp_itemsize */
-    /* methods */
-    (destructor)FastnumbersIterator::dealloc, /* tp_dealloc */
-    0, /* tp_vectorcall_offset */
-    0, /* tp_getattr */
-    0, /* tp_setattr */
-    0, /* tp_as_async */
-    0, /* tp_repr */
-    0, /* tp_as_number */
-    0, /* tp_as_sequence */
-    0, /* tp_as_mapping */
-    0, /* tp_hash */
-    0, /* tp_call */
-    0, /* tp_str */
-    PyObject_GenericGetAttr, /* tp_getattro */
-    0, /* tp_setattro */
-    0, /* tp_as_buffer */
-    Py_TPFLAGS_DEFAULT, /* tp_flags */
-    0, /* tp_doc */
-    0, /* tp_traverse */
-    0, /* tp_clear */
-    0, /* tp_richcompare */
-    0, /* tp_weaklistoffset */
-    PyObject_SelfIter, /* tp_iter */
-    (iternextfunc)FastnumbersIterator::next, /* tp_iternext */
-    fastnumbers_iterator_methods, /* tp_methods */
-    0,
+    // clang-format off
+    .ob_base = PyVarObject_HEAD_INIT(&PyType_Type, 0)
+    .tp_name = "fastnumbers_iterator",
+    // clang-format on
+    .tp_basicsize = sizeof(FastnumbersIterator),
+    .tp_dealloc = (destructor)FastnumbersIterator::dealloc,
+    .tp_getattro = PyObject_GenericGetAttr,
+    .tp_flags = Py_TPFLAGS_DEFAULT,
+    .tp_iter = PyObject_SelfIter,
+    .tp_iternext = (iternextfunc)FastnumbersIterator::next,
+    .tp_methods = fastnumbers_iterator_methods,
 };
 
 // Implementation for iterating over a collection to populate an iterator
@@ -357,8 +338,7 @@ PyObject* iter_iteration_impl(
     it->it_iter = it->it_man->end();
 
     // Store the input object over which we are iterating
-    it->it_input = input;
-    Py_INCREF(it->it_input);
+    it->it_input = Py_NewRef(input);
 
     // Indicate this is the first iteration
     it->it_first = true;

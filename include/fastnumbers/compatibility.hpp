@@ -26,8 +26,7 @@ inline PyObject* PyType_GetName(PyTypeObject* type)
         if (type->tp_flags & Py_TPFLAGS_HEAPTYPE) {
             PyHeapTypeObject* et = (PyHeapTypeObject*)type;
 
-            Py_INCREF(et->ht_name);
-            return et->ht_name;
+            return Py_NewRef(et->ht_name);
         } else {
             return PyUnicode_FromString(_PyType_Name(type));
         }

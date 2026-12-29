@@ -4,7 +4,6 @@
 #include <exception>
 #include <functional>
 #include <limits>
-#include <string>
 #include <utility>
 
 #include <Python.h>
@@ -1071,7 +1070,7 @@ static PyObject* fastnumbers_isintlike(
 }
 
 // Define the methods contained in this module
-static PyMethodDef FastnumbersMethods[] = {
+static PyMethodDef fastnumbers_methods[] = {
     { "try_real",
       (PyCFunction)fastnumbers_try_real,
       METH_FASTCALL | METH_KEYWORDS,
@@ -1157,29 +1156,13 @@ static PyMethodDef FastnumbersMethods[] = {
 };
 
 // Define the module interface
-static struct PyModuleDef moduledef = { PyModuleDef_HEAD_INIT,
-                                        "fastnumbers",
-                                        fastnumbers__doc__,
-                                        -1,
-                                        FastnumbersMethods,
-                                        nullptr,
-                                        nullptr,
-                                        nullptr,
-                                        nullptr };
-
-// Initiallize static objects
-PyObject* Selectors::POS_INFINITY = nullptr;
-PyObject* Selectors::NEG_INFINITY = nullptr;
-PyObject* Selectors::POS_NAN = nullptr;
-PyObject* Selectors::NEG_NAN = nullptr;
-PyObject* Selectors::POS_ZERO = nullptr;
-PyObject* Selectors::NEG_ZERO = nullptr;
-PyObject* Selectors::ALLOWED = nullptr;
-PyObject* Selectors::DISALLOWED = nullptr;
-PyObject* Selectors::INPUT = nullptr;
-PyObject* Selectors::RAISE = nullptr;
-PyObject* Selectors::STRING_ONLY = nullptr;
-PyObject* Selectors::NUMBER_ONLY = nullptr;
+static struct PyModuleDef moduledef = {
+    .m_base = PyModuleDef_HEAD_INIT,
+    .m_name = "fastnumbers",
+    .m_doc = fastnumbers__doc__,
+    .m_size = -1,
+    .m_methods = fastnumbers_methods,
+};
 
 // Actually create the module object itself
 PyMODINIT_FUNC PyInit_fastnumbers()
@@ -1188,36 +1171,9 @@ PyMODINIT_FUNC PyInit_fastnumbers()
     if (m == nullptr) {
         return nullptr;
     }
-
-    // Selectors
-    Selectors::ALLOWED = PyObject_New(PyObject, &PyBaseObject_Type);
-    Selectors::DISALLOWED = PyObject_New(PyObject, &PyBaseObject_Type);
-    Selectors::INPUT = PyObject_New(PyObject, &PyBaseObject_Type);
-    Selectors::RAISE = PyObject_New(PyObject, &PyBaseObject_Type);
-    Selectors::STRING_ONLY = PyObject_New(PyObject, &PyBaseObject_Type);
-    Selectors::NUMBER_ONLY = PyObject_New(PyObject, &PyBaseObject_Type);
-    PyModule_AddObject(m, "ALLOWED", Selectors::ALLOWED);
-    PyModule_AddObject(m, "DISALLOWED", Selectors::DISALLOWED);
-    PyModule_AddObject(m, "INPUT", Selectors::INPUT);
-    PyModule_AddObject(m, "RAISE", Selectors::RAISE);
-    PyModule_AddObject(m, "STRING_ONLY", Selectors::STRING_ONLY);
-    PyModule_AddObject(m, "NUMBER_ONLY", Selectors::NUMBER_ONLY);
-
-    // Constants cached for internal use
-    PyObject* pos_inf_str = PyBytes_FromString("+infinity");
-    PyObject* neg_inf_str = PyBytes_FromString("-infinity");
-    PyObject* pos_nan_str = PyBytes_FromString("+nan");
-    PyObject* neg_nan_str = PyBytes_FromString("-nan");
-    Selectors::POS_INFINITY = PyFloat_FromString(pos_inf_str);
-    Selectors::NEG_INFINITY = PyFloat_FromString(neg_inf_str);
-    Selectors::POS_NAN = PyFloat_FromString(pos_nan_str);
-    Selectors::NEG_NAN = PyFloat_FromString(neg_nan_str);
-    Selectors::POS_ZERO = PyFloat_FromDouble(0.0);
-    Selectors::NEG_ZERO = PyFloat_FromDouble(-0.0);
-    Py_DecRef(pos_inf_str);
-    Py_DecRef(neg_inf_str);
-    Py_DecRef(pos_nan_str);
-    Py_DecRef(neg_nan_str);
-
+    if (!Selectors::initialize(m)) {
+        Py_XDECREF(m);
+        return nullptr;
+    }
     return m;
 }

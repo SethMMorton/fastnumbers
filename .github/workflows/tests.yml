@@ -19,7 +19,12 @@ jobs:
         # Note, clang is used on macos, even though it says gcc
         # At the time of this writing windows-11.arm does not have all python version installed
         # so we will skip it for now. ARM should be covered by ubuntu and macos.
-        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-15-intel, macos-latest]
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest]
+        include:
+          - os: macos-latest
+            python-version: "3.15"
+          - os: macos-26-intel
+            python-version: "3.15"
 
     steps:
       - name: Checkout Code

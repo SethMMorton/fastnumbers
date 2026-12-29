@@ -12,7 +12,7 @@ from setuptools import Extension, setup
 link_args = ["-lm", "-lstdc++"]
 if sys.platform == "win32":
     compile_args = [
-        "/std:c++17",
+        "/std:c++20",
         "/W4",  # Equivalent to -Wall -Wpedantic on GCC/Clang
         "/wd4100",  # don't warn about unreferenced formal parameters
         "/wd4127",  # don't warn about constant conditional expressions
@@ -24,7 +24,7 @@ if sys.platform == "win32":
         compile_args.append("/WX")
 else:
     compile_args = [
-        "-std=c++17",
+        "-std=c++20",
         "-Wall",
         "-Weffc++",
         "-Wpedantic",
