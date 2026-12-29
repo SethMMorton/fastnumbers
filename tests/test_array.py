@@ -193,11 +193,11 @@ other_dtypes = [
 
 @pytest.mark.parametrize("dtype", other_dtypes)
 def test_invalid_numpy_dtypes_raises_correct_type_error(
-    dtype: np.dtype[Any],
+    dtype: type[np.generic],
 ) -> None:
     """Numpy arrays as output with invalid dtypes give an error"""
     given = [0, 1]
-    output = np.array([0, 0], dtype=dtype)
+    output: Any = np.array([0, 0], dtype=dtype)
     expected = "The only supported numpy dtypes for output are: "
     with pytest.raises(TypeError, match=expected):
         fastnumbers.try_array(given, output)
