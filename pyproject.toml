@@ -50,6 +50,7 @@ version_file = "src/fastnumbers/_version.py"
 
 [tool.mypy]
 mypy_path = "mypy_stubs"
+exclude = ['no_mypy\.py$']
 
 [tool.pytest.ini_options]
 addopts = "--tb=short"
@@ -78,6 +79,9 @@ ignore = [
 ]
 # doctests = true  # enable when/if available
 
+[tool.ruff.lint.flake8-pytest-style]
+parametrize-names-type = "csv"
+
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = [
     "PLC0414",  # useless import alias
@@ -97,6 +101,7 @@ ignore = [
     "PLR2004",  # magic value comparison
     "PERF",     # performance checks
     "A004",     # shadowing builtin
+    "PLR0915",  # too-many-statements
 ]
 "tests/builtin_support.py" = [
     "ANN401",   # Any type disallowed

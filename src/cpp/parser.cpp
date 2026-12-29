@@ -288,6 +288,79 @@ inline void strip_trailing_whitespace(const char* start, const char*& end) noexc
     }
 }
 
+PyObject* Parser::huge_string_to_int(
+    const char* start, const std::size_t len, const bool negate
+) noexcept
+{
+    // We will break the huge string into 600-character chunks
+    // for processing. This is below the minimum max digit size
+    // and so will always work.
+    constexpr const std::size_t CHUNK_SIZE = 600;
+    Buffer buf(CHUNK_SIZE + 1);
+
+    // Read through the string until there are no more chunks.
+    // On each iteration, copy the chunk into a buffer and use that
+    // buffer to parse the string into a python long object.
+    std::size_t remainder = len;
+    const char* current = start;
+    PyObject* accumulator = PyLong_FromLong(0L);
+    PyObject* ten = PyLong_FromLong(10L);
+    while (remainder > 0) {
+        // Copy this chunk of the string into the buffer.
+        std::size_t num_chars = std::min(CHUNK_SIZE, remainder);
+        buf.copy(current, num_chars);
+
+        // Offset the tracking variables by the current chunk amount
+        // to prepare for the next iteration.
+        current += num_chars;
+        remainder -= num_chars;
+
+        // Do python math with an annoying amount of error checking and reference
+        // counting. First, determine the length of the stored digit which will
+        // become the power-of-ten by which to multiply the accumulator.
+        PyObject* py_len = PyLong_FromSize_t(buf.length());
+        if (py_len == nullptr) {
+            goto error;
+        }
+        PyObject* power = PyNumber_Power(ten, py_len, Py_None);
+        Py_DECREF(py_len);
+        if (power == nullptr) {
+            goto error;
+        }
+        in_place_multiply(accumulator, power);
+        Py_DECREF(power);
+        if (accumulator == nullptr) {
+            goto error;
+        }
+
+        // Calculate the value of the stored digit and add it to the accumulator.
+        PyObject* temp = PyLong_FromString(buf.start(), nullptr, 10);
+        if (temp == nullptr) {
+            goto error;
+        }
+        in_place_add(accumulator, temp);
+        Py_DECREF(temp);
+        if (accumulator == nullptr) {
+            goto error;
+        }
+    }
+    Py_DECREF(ten);
+    if (accumulator == nullptr) {
+        return accumulator;
+    }
+    if (negate) {
+        PyObject* temp = PyNumber_Negative(accumulator);
+        Py_DECREF(accumulator);
+        accumulator = temp;
+    }
+    return accumulator;
+
+error:
+    Py_DECREF(ten);
+    Py_DECREF(accumulator);
+    return nullptr;
+}
+
 CharacterParser::CharacterParser(
     const char* str,
     const std::size_t len,
@@ -296,7 +369,6 @@ CharacterParser::CharacterParser(
 ) noexcept
     : Parser(ParserType::CHARACTER, options, explict_base_allowed)
     , m_start(str)
-    , m_start_orig(str)
     , m_end_orig(str + len)
     , m_str_len(0)
 {
@@ -335,46 +407,55 @@ CharacterParser::CharacterParser(
 
 RawPayload<PyObject*> CharacterParser::as_pyint() const noexcept(false)
 {
-    // We use the fast path method even if the result overflows,
-    // so that we can determine if the integer was at least valid.
-    // If it was valid but overflowed, we use Python's parser, otherwise
-    // return an error.
-    // The only thing special handling we need is underscores or base prefixes
-    // with negative signs that caused overflow.
-    bool error;
-    bool overflow;
-    int64_t result = parse_int<int64_t>(
-        signed_start(), end(), options().get_base(), error, overflow
-    );
-    const bool underscore_error = error && has_valid_underscores();
-    const bool prefix_overflow = overflow && has_base_prefix(m_start, m_str_len);
-    if (underscore_error || prefix_overflow) {
-        Buffer buffer(signed_start(), signed_len());
-        buffer.remove_valid_underscores(options().get_base() != 10);
-        int base = options().get_base();
-        if (base == 0) {
-            base = detect_base(buffer.start(), buffer.end());
-        }
-        // A "0b"/"0o"/"0x" prefix is only valid for a non-decimal base; at base 10
-        // it is invalid input, so leave it in place to let the re-parse reject it
-        // (otherwise e.g. "0b1_0" would be silently miscomputed as 10).
-        if (base != 10) {
-            buffer.remove_base_prefix();
-        }
-        result = parse_int<int64_t>(buffer.start(), buffer.end(), base, error, overflow);
-    }
-    if (error) {
-        return ErrorType::BAD_VALUE;
-    }
-    if (!overflow) {
-        return pyobject_from_int(result);
-    }
+    // Perform the correct action depending on the payload's contents
+    return std::visit(
+        overloaded {
 
-    // Parse and record the location where parsing ended (including trailing
-    // whitespace) No need to do input validation with the second argument because we
-    // already know the input is valid from above. Return the value without checking
-    // python's error state.
-    return PyLong_FromString(m_start_orig, nullptr, options().get_base());
+            // If the payload contained a double, convert it to a PyObject*
+            [](const int64_t result) -> RawPayload<PyObject*> {
+                return pyobject_from_int(result);
+            },
+
+            // If the payload contained an error, pass the error along
+            [this](const ErrorType err) -> RawPayload<PyObject*> {
+                if (err == ErrorType::INT_OVERFLOW) {
+                    // First check if the string is longer than the max string digits
+                    // and if so handle the error pre-emptively.
+                    int base = options().get_base();
+                    if (base == 0) {
+                        base = detect_base(m_start, end());
+                    }
+                    const bool string_too_long = violates_max_digit_threshold(
+                        signed_start(), signed_len(), base
+                    );
+                    if (string_too_long) {
+                        if (base != 10) {
+                            return ErrorType::MAX_DIGITS;
+                        }
+                        if (has_valid_underscores()) {
+                            Buffer buf(m_start, m_str_len);
+                            buf.remove_valid_underscores();
+                            return Parser::huge_string_to_int(
+                                buf.start(), buf.length(), is_negative()
+                            );
+                        }
+                        return Parser::huge_string_to_int(
+                            m_start, m_str_len, is_negative()
+                        );
+                    }
+                    // No need to do input validation with the string argument because
+                    // we already know the input is valid by construction.
+                    // Return the value without checking python's error state because
+                    // we propagate directly to the user.
+                    return PyLong_FromString(
+                        signed_start(), nullptr, options().get_base()
+                    );
+                }
+                return err;
+            },
+        },
+        as_number<int64_t>()
+    );
 }
 
 RawPayload<PyObject*> CharacterParser::as_pyfloat(
@@ -383,16 +464,9 @@ RawPayload<PyObject*> CharacterParser::as_pyfloat(
 {
     // If denoise is requested, use this algorithm *instead* of converting to a double
     if (options().do_denoise() && (force_int || coerce)) {
-        StringChecker checker(m_start, end(), options().get_base());
-        if (checker.is_intlike_float()) {
-            return Parser::float_as_int_without_noise(checker, is_negative());
-        } else if (checker.is_invalid() && has_valid_underscores()) {
-            Buffer buffer(m_start, m_str_len);
-            buffer.remove_valid_underscores(options().get_base() != 10);
-            StringChecker checker_(buffer.start(), buffer.end(), options().get_base());
-            if (checker_.is_intlike_float()) {
-                return Parser::float_as_int_without_noise(checker_, is_negative());
-            }
+        RawPayload<PyObject*> retval = noiseless_float_as_int();
+        if (!std::holds_alternative<ErrorType>(retval)) {
+            return retval;
         }
     }
 
@@ -415,8 +489,27 @@ RawPayload<PyObject*> CharacterParser::as_pyfloat(
             },
 
             // If the payload contained an error, pass the error along
-            [](const ErrorType err) -> RawPayload<PyObject*> {
-                return err;
+            [this, force_int, coerce](const ErrorType err) -> RawPayload<PyObject*> {
+                switch (err) {
+                case ErrorType::POS_UNDERFLOW:
+                case ErrorType::NEG_UNDERFLOW:
+                    if (force_int || coerce) {
+                        return pyobject_from_int(0);
+                    } else {
+                        return err;
+                    }
+
+                case ErrorType::POS_OVERFLOW:
+                case ErrorType::NEG_OVERFLOW:
+                    if (force_int || coerce) {
+                        return noiseless_float_as_int();
+                    } else {
+                        return err;
+                    }
+
+                default:
+                    return err;
+                }
             },
         },
         as_number<double>()

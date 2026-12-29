@@ -3,9 +3,34 @@ Unreleased
 
 ### Added
 
+- Add support for Python 3.15
 - Add `allow_unicode_chars` option so users can disable the conversion
   of single unicode characters into numbers
   (issue [#92](https://github.com/SethMMorton/fastnumbers/pull/92))
+- Add `overflow` and `underflow` replacement options to `try_real`,
+  `try_float`, and `try_array` for handling floating-point overflow and
+  underflow
+  (issue [#98](https://github.com/SethMMorton/fastnumbers/pull/98))
+- Add `apply_sign_on_replace` to `try_real`, `try_float`, and `try_array`
+  to optionally apply the input sign to numeric replacement values
+  of `inf`, `nan`, `overflow`, and `underflow`
+- Support parsing decimal and power-of-two-base integer strings that exceed
+  Python's `sys.int_info.default_max_str_digits` without changing that limit
+  for `try_int`, `try_real`, and `try_forceint`
+
+### Changed
+
+- Extend the `try_*` conversion functions to use `__int__` and `__float__`
+  methods on user-defined numeric objects, while keeping the built-in
+  replacement functions aligned with Python's built-in conversion behavior
+- Improve and expand public type hints
+- Add explicit typing tests and Pyright validation alongside MyPy
+- Handle extreme float strings through integer-conversion paths: `try_real`
+  with `coerce=True` and `try_forceint` return integers for huge int-like
+  values and zero for tiny values, rather than first overflowing or
+  underflowing during float conversion
+- Route overflow from converting large Python integers with `try_float`
+  through the `overflow` handling instead of raising `OverflowError`
 
 ### Fixed
 
@@ -14,6 +39,12 @@ Unreleased
   default base 10, e.g. `int("0b1_0")` returning `10` instead of raising
   `ValueError` ([@gaoflow](https://github.com/gaoflow), issue
   [#91](https://github.com/SethMMorton/fastnumbers/pull/91))
+- Preserve integer precision in `try_real` and `try_forceint` when parsing
+  large integer strings containing underscores with `allow_underscores=True`
+
+### Removed
+
+- Support for Python 3.9
 
 [5.2.0] - 2026-06-27
 ---

@@ -16,6 +16,12 @@ struct Selectors {
     /// Python represenation of negative NaN
     static PyObject* NEG_NAN;
 
+    /// Python represenation of positive zero
+    static PyObject* POS_ZERO;
+
+    /// Python represenation of negative negative
+    static PyObject* NEG_ZERO;
+
     /// Selector for allowed things
     static PyObject* ALLOWED;
 
@@ -38,6 +44,7 @@ struct Selectors {
     {
         return obj == Selectors::POS_INFINITY || obj == Selectors::NEG_INFINITY
             || obj == Selectors::POS_NAN || obj == Selectors::NEG_NAN
+            || obj == Selectors::POS_ZERO || obj == Selectors::NEG_ZERO
             || obj == Selectors::ALLOWED || obj == Selectors::DISALLOWED
             || obj == Selectors::INPUT || obj == Selectors::RAISE
             || obj == Selectors::STRING_ONLY || obj == Selectors::NUMBER_ONLY;

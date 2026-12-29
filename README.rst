@@ -61,6 +61,10 @@ see the `Timing`_ section for the raw data if you want details.
       (with the ``map`` option or ``try_array`` function) is 2x faster
       than the equivalent list comprehension.
 
+**NOTE** ``fastnumbers`` is not subject to ``sys.int_info.default_max_str_digits``
+and so can convert strings of any length. See
+https://docs.python.org/3/builtins/stdtypes.html#int-max-str-digits for background.
+
 **NOTICE**: As of ``fastnumbers`` version 4.0.0, the functions ``fast_real``,
 ``fast_float``, ``fast_int``, ``fast_forceint``, ``isreal``, ``isfloat``,
 ``isint``, and ``isintlike`` have been deprecated and are replaced with
@@ -93,6 +97,7 @@ Error-Handling Functions
 - `Fast operations on lists and other iterables`_
 - `About the on_fail option`_
 - `About the denoise option`_
+- `Intercepting Infinity, NAN, Overflow, and Underflow`_
 
 ``try_float`` will be used to demonstrate the functionality of the
 ``try_*`` functions.
@@ -114,7 +119,7 @@ Error-Handling Functions
     >>> try_float('bad input', on_fail=0)
     0
     >>>
-    >>> # One can ask inf or nan to be substituted with another value
+    >>> # One can ask inf or nan to be replaced with another value
     >>> try_float('nan')
     nan
     >>> try_float('nan', nan=0.0)
@@ -123,6 +128,12 @@ Error-Handling Functions
     0.0
     >>> try_float('56.07', nan=0.0)
     56.07
+    >>>
+    >>> # Toggle whether the inf/nan sign is applied to the replacement value
+    >>> try_float('-inf', inf=5.0)
+    5.0
+    >>> try_float('-inf', inf=5.0, apply_sign_on_replace=True)
+    -5.0
     >>>
     >>> # The default built-in float behavior can be triggered with
     >>> # RAISE given to "on_fail".
@@ -156,7 +167,7 @@ Error-Handling Functions
     >>> try_int('\u2466')
     7
 
-``try_real`` is like ``try_float`` or ``try_int`` depending
+``try_real`` is like either ``try_float`` or ``try_int`` depending
 on if there is any fractional component of the return value.
 
 .. code-block:: python
@@ -220,7 +231,8 @@ If you need to store your output in a ``numpy`` array, you can use
 ``try_array`` to do this conversion directly. This function has some
 additional handling for overflow that is not present in the other
 ``fastnumbers`` functions that may come in handy when dealing with
-``numpy`` arrays.
+``numpy`` arrays: ``on_overflow`` handles values that cannot fit in the
+chosen integer output type, separately from floating-point overflow.
 
 .. code-block:: python
 
@@ -364,6 +376,83 @@ Two things to keep in mind:
 2. For string input, ``denoise`` will return results identical to ``decimal.Decimal``. For float
    input, ``denoise`` will return results that are accurate to about 15 digits (C ``double`` can
    only store 16 decimal digits, so this means that only the last possible digit may not be accurate).
+
+Intercepting Infinity, NAN, Overflow, and Underflow
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The exceptional cases of infinity, NaN, overflow (a finite value is too large to represent
+as a finite float), and underflow (a nonzero value is too small to represent as a nonzero
+float) all have well-defined return values as illustrated in the below table and example:
+
+============================ ========= ==============
+INPUT                        ``float`` ``int``
+============================ ========= ==============
+infinity                     ``inf``   ``ValueError``
+NaN                          ``nan``   ``ValueError``
+overflow (e.g. ``1e1000``)   ``inf``   ``10**1000``
+underflow (e.g. ``1e-1000``) ``0.0``   ``0``
+============================ ========= ==============
+
+.. code-block:: python
+
+    >>> from fastnumbers import try_float
+    >>> try_float('inf'), try_float('-inf')
+    (inf, -inf)
+    >>> try_float('nan'), try_float('-nan')
+    (nan, nan)
+    >>> try_float('1e1000'), try_float('-1e1000')
+    (inf, -inf)
+    >>> try_float('1e-1000'), try_float('-1e-1000')
+    (0.0, -0.0)
+
+As a user, you may wish to return different resuts for these cases.
+Possible choices are ``ALLOWED`` (return the standard return value),
+``INPUT`` (return the original input as-is), ``RAISE`` (raise ``ValueError``),
+a callable (called with the input), or a replacement value. Replacement
+values are returned unchanged unless ``apply_sign_on_replace=True`` is set,
+which applies the input sign to the replacement value. Callable replacements
+are not modified:
+
+.. code-block:: python
+
+    >>> try_float('-1e1000', overflow=25.0)
+    25.0
+    >>> try_float('-1e1000', overflow=25.0, apply_sign_on_replace=True)
+    -25.0
+    >>> try_float('-1e-1000', underflow=25.0, apply_sign_on_replace=True)
+    -25.0
+
+Though, in practice, it is assumed that a more common use-case of the ``overflow``
+and ``underflow`` options is to return a ``decimal.Decimal`` object:
+
+.. code-block:: python
+
+    >>> from decimal import Decimal
+    >>> try_float('-1e1000', overflow=Decimal, underflow=Decimal)
+    Decimal('-1E+1000')
+    >>> try_float('-1e-1000', overflow=Decimal, underflow=Decimal)
+    Decimal('-1E-1000')
+
+``try_real`` defaults to ``coerce=True`` and may return an integer instead of
+using floating-point conversion, so its ``overflow`` or ``underflow``
+replacement may not be used. Set ``coerce=False`` to force the floating-point
+path when you want those options to handle the event:
+
+.. code-block:: python
+
+    >>> from fastnumbers import try_real
+    >>> try_real('1e1000', overflow=7) == 10**1000
+    True
+    >>> try_real('1e1000', overflow=7, coerce=False)
+    7
+    >>> try_real('1e-1000', underflow=7)
+    0
+    >>> try_real('1e-1000', underflow=7, coerce=False)
+    7
+
+For functions that return an ``int`` (``try_int`` and ``try_forceint``) the concepts
+of infinity, NAN, overflow and underflow have no interception hooks. For these, see
+the above table for what will be returned.
 
 Checking Functions
 ++++++++++++++++++

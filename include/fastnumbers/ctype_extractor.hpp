@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cmath>
+#include <limits>
 #include <map>
 #include <type_traits>
 #include <utility>
@@ -29,8 +30,10 @@ public:
     CTypeExtractor(const UserOptions& options) noexcept
         : m_inf()
         , m_nan()
-        , m_fail()
         , m_overflow()
+        , m_underflow()
+        , m_fail()
+        , m_on_overflow()
         , m_type_error()
         , m_options(options)
         , m_buffer()
@@ -54,8 +57,10 @@ public:
     {
         // Get the payload no matter which parser was returned
         RawPayload<T> payload;
+        bool is_negative = false;
         std::visit(
-            [&payload, this](const auto& parser) {
+            [&payload, &is_negative, this](const auto& parser) {
+                is_negative = parser.is_negative();
                 if (parser.parser_type() == ParserType::UNICODE
                     && !m_options.allow_unicode()) {
                     payload = ErrorType::BAD_VALUE;
@@ -70,23 +75,48 @@ public:
         // case of the value being NaN or INF and requiring a replacement.
         auto handle_value = [&](const T value) -> T {
             if constexpr (std::is_floating_point_v<T>) {
+                const bool replacement_is_negative = is_negative || std::signbit(value);
                 const bool replace_nan = !std::holds_alternative<std::monostate>(m_nan);
                 const bool replace_inf = !std::holds_alternative<std::monostate>(m_inf);
                 if (std::isnan(value) && replace_nan) {
-                    return replace_value(ReplaceType::NAN_, input);
+                    return replace_value(
+                        ReplaceType::NAN_, input, replacement_is_negative
+                    );
                 } else if (std::isinf(value) && replace_inf) {
-                    return replace_value(ReplaceType::INF_, input);
+                    return replace_value(
+                        ReplaceType::INF_, input, replacement_is_negative
+                    );
                 }
             }
             return value;
         };
 
         // Function to call the appropriate error handler if an error occured.
-        auto handle_error = [this, input](const ErrorType err) -> T {
+        auto handle_error = [&](const ErrorType err) -> T {
+            if constexpr (std::is_floating_point_v<T>) {
+                if (err == ErrorType::POS_OVERFLOW) {
+                    return std::holds_alternative<std::monostate>(m_overflow)
+                        ? std::numeric_limits<T>::infinity()
+                        : replace_value(ReplaceType::OVERFLOW_, input, is_negative);
+                } else if (err == ErrorType::NEG_OVERFLOW) {
+                    return std::holds_alternative<std::monostate>(m_overflow)
+                        ? -std::numeric_limits<T>::infinity()
+                        : replace_value(ReplaceType::OVERFLOW_, input, is_negative);
+                } else if (err == ErrorType::POS_UNDERFLOW) {
+                    return std::holds_alternative<std::monostate>(m_underflow)
+                        ? T { 0 }
+                        : replace_value(ReplaceType::UNDERFLOW_, input, is_negative);
+                } else if (err == ErrorType::NEG_UNDERFLOW) {
+                    return std::holds_alternative<std::monostate>(m_underflow)
+                        ? -T { 0 }
+                        : replace_value(ReplaceType::UNDERFLOW_, input, is_negative);
+                }
+            }
+
             if (err == ErrorType::BAD_VALUE) {
                 return replace_value(ReplaceType::FAIL_, input);
-            } else if (err == ErrorType::OVERFLOW_) {
-                return replace_value(ReplaceType::OVERFLOW_, input);
+            } else if (err == ErrorType::INT_OVERFLOW) {
+                return replace_value(ReplaceType::ON_OVERFLOW_, input);
             } else {
                 return replace_value(ReplaceType::TYPE_ERROR_, input);
             }
@@ -114,6 +144,26 @@ public:
     void set_inf_replacement(PyObject* replacement) noexcept(false)
     {
         add_replacement_to_mapping(ReplaceType::INF_, replacement);
+    }
+
+    /**
+     * \brief Define if the value needs to be replaced when an overflow value overflows
+     * \param replacement The Python object to use to replace the value
+     * \throw exception_is_set If a Python exception is set and needs to be raised
+     */
+    void set_on_overflow_replacement(PyObject* replacement) noexcept(false)
+    {
+        add_replacement_to_mapping(ReplaceType::ON_OVERFLOW_, replacement);
+    }
+
+    /**
+     * \brief Define if the value needs to be replaced when an underflow value underflows
+     * \param replacement The Python object to use to replace the value
+     * \throw exception_is_set If a Python exception is set and needs to be raised
+     */
+    void set_underflow_replacement(PyObject* replacement) noexcept(false)
+    {
+        add_replacement_to_mapping(ReplaceType::UNDERFLOW_, replacement);
     }
 
     /**
@@ -151,8 +201,10 @@ private:
     enum class ReplaceType {
         INF_,
         NAN_,
-        FAIL_,
         OVERFLOW_,
+        UNDERFLOW_,
+        FAIL_,
+        ON_OVERFLOW_,
         TYPE_ERROR_,
     };
 
@@ -165,11 +217,17 @@ private:
     /// Potential replacement for NaN
     ReplaceValue m_nan;
 
+    /// Potential replacement for overflow values
+    ReplaceValue m_overflow;
+
+    /// Potential replacement for underflow values
+    ReplaceValue m_underflow;
+
     /// Potential replacement for invalid values
     ReplaceValue m_fail;
 
-    /// Potential replacement for overflows
-    ReplaceValue m_overflow;
+    /// Potential replacement for array overflows
+    ReplaceValue m_on_overflow;
 
     /// Potential replacement for invalid types
     ReplaceValue m_type_error;
@@ -178,13 +236,15 @@ private:
     const std::map<ReplaceType, const char*> m_replace_repr {
         { ReplaceType::INF_, "inf" },
         { ReplaceType::NAN_, "nan" },
+        { ReplaceType::OVERFLOW_, "overflow" },
+        { ReplaceType::UNDERFLOW_, "underflow" },
         { ReplaceType::FAIL_, "on_fail" },
-        { ReplaceType::OVERFLOW_, "on_overflow" },
+        { ReplaceType::ON_OVERFLOW_, "on_overflow" },
         { ReplaceType::TYPE_ERROR_, "on_type_error" },
     };
 
     /// Hold the evaluator options
-    UserOptions m_options;
+    const UserOptions& m_options;
 
     /// A buffer into which to store text data
     Buffer m_buffer;
@@ -199,6 +259,10 @@ private:
             return m_inf;
         case ReplaceType::NAN_:
             return m_nan;
+        case ReplaceType::ON_OVERFLOW_:
+            return m_on_overflow;
+        case ReplaceType::UNDERFLOW_:
+            return m_underflow;
         case ReplaceType::FAIL_:
             return m_fail;
         case ReplaceType::OVERFLOW_:
@@ -217,10 +281,14 @@ private:
             return m_inf;
         case ReplaceType::NAN_:
             return m_nan;
-        case ReplaceType::FAIL_:
-            return m_fail;
         case ReplaceType::OVERFLOW_:
             return m_overflow;
+        case ReplaceType::UNDERFLOW_:
+            return m_underflow;
+        case ReplaceType::FAIL_:
+            return m_fail;
+        case ReplaceType::ON_OVERFLOW_:
+            return m_on_overflow;
         default: // ReplaceType::TYPE_ERROR_:
             return m_type_error;
         }
@@ -233,7 +301,9 @@ private:
      * \return The C number after replacement
      * \throw exception_is_set If a Python exception is set and needs to be raised
      */
-    T replace_value(ReplaceType key, PyObject* input) const noexcept(false)
+    T replace_value(
+        ReplaceType key, PyObject* input, const bool is_negative = false
+    ) const noexcept(false)
     {
         // Function to raise a Python exception on error
         auto raise_exception = [input, key](std::monostate) -> T {
@@ -244,7 +314,7 @@ private:
                     input,
                     type_name<T>()
                 );
-            } else if (key == ReplaceType::OVERFLOW_) {
+            } else if (key == ReplaceType::ON_OVERFLOW_) {
                 PyErr_Format(
                     PyExc_OverflowError,
                     "Cannot convert %.200R to C type '%s' without overflowing",
@@ -265,14 +335,24 @@ private:
             throw exception_is_set();
         };
 
+        // Function to apply negation when appropriate.
+        auto negate = [](const T arg, const bool do_negation) -> T {
+            if constexpr (std::is_signed_v<T>) {
+                return do_negation ? -arg : arg;
+            } else {
+                return arg;
+            }
+        };
+
         // A safe and clean way to perform different actions on a std::variant based
         // on the stored type is to use std::visit, which will execute the correct
         // logic based on the overload that best matches the type currently stored
         // in the variant. What each action does is annotated above.
+        const bool apply_sign = m_options.apply_sign_on_replace();
         return std::visit(
             overloaded {
-                [](const T arg) -> T {
-                    return arg;
+                [apply_sign, is_negative, negate](const T arg) -> T {
+                    return negate(arg, apply_sign && is_negative);
                 },
                 [this, input, key](PyObject* arg) -> T {
                     return call_python_convert_result(arg, input, key);
@@ -317,7 +397,7 @@ private:
                     type_name
                 );
                 Py_DECREF(type_name);
-            } else if (err == ErrorType::OVERFLOW_) {
+            } else if (err == ErrorType::INT_OVERFLOW) {
                 PyErr_Format(
                     PyExc_OverflowError,
                     "The default value of %.200R given to option '%s' cannot "
@@ -388,7 +468,7 @@ private:
                     type_name
                 );
                 Py_DECREF(type_name);
-            } else if (err == ErrorType::OVERFLOW_) {
+            } else if (err == ErrorType::INT_OVERFLOW) {
                 PyErr_Format(
                     PyExc_OverflowError,
                     "Callable passed to '%s' with input %.200R returned the "

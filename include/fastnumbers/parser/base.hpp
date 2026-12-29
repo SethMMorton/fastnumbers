@@ -51,9 +51,11 @@ public:
     Parser(const UserOptions& options) noexcept
         : Parser(ParserType::NUMERIC, options)
     { }
-    Parser(const Parser&) = default;
+    Parser(const UserOptions&&) = delete;
+    Parser(const Parser&) = delete;
     Parser(Parser&&) = default;
-    Parser& operator=(const Parser&) = default;
+    Parser& operator=(const Parser&) = delete;
+    Parser& operator=(Parser&&) = delete;
     virtual ~Parser() = default;
 
     /// What type of parser is this?
@@ -123,6 +125,16 @@ public:
      */
     static PyObject* float_as_int_without_noise(PyObject* obj) noexcept;
 
+    /**
+     * \brief Convert a very long string to an integer without tripping an exception
+     * \param start Beggining of string to parse
+     * \param len The length of the string to parse
+     * \param negate Whether or not to negate the result
+     */
+    static PyObject* huge_string_to_int(
+        const char* start, const std::size_t len, const bool negate
+    ) noexcept;
+
     /// Same as above, but with string input
     static PyObject* float_as_int_without_noise(
         const StringChecker& checker, const bool is_negative
@@ -142,6 +154,7 @@ protected:
         , m_explicit_base_allowed(explicit_base_allowed)
         , m_options(options)
     { }
+    Parser(const ParserType, const UserOptions&&, const bool = false) = delete;
 
     /// Cache the number type
     void set_number_type(const NumberFlags ntype) noexcept { m_number_type = ntype; }
@@ -172,7 +185,7 @@ private:
     bool m_explicit_base_allowed;
 
     /// Hold the parser options
-    UserOptions m_options;
+    const UserOptions& m_options;
 
 protected:
     /// Helper for casting but first checking for integer overflow
@@ -192,7 +205,7 @@ protected:
         if constexpr (std::is_signed_v<T1> == std::is_signed_v<T2>) {
             if constexpr (t1_max < t2_max || t1_min > t2_min) {
                 if (value < t1_min || value > t1_max) {
-                    return ErrorType::OVERFLOW_;
+                    return ErrorType::INT_OVERFLOW;
                 }
             }
         } else { // one is signed, the other is not
@@ -207,7 +220,7 @@ protected:
                         // This likely will never happen based on the fact that only
                         // unicode digits will pass through this branch, and those seem
                         // to only range from 0 to 9.
-                        return ErrorType::OVERFLOW_;
+                        return ErrorType::INT_OVERFLOW;
                     }
                 }
             }

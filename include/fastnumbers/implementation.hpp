@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <limits>
+#include <string_view>
 #include <utility>
 
 #include <Python.h>
@@ -24,7 +25,7 @@ public:
      */
     Implementation(const UserType ntype, const int base) noexcept
         : m_options(create_options_with_base(base))
-        , m_resolver(m_options.get_base())
+        , m_resolver(m_options)
         , m_ntype(ntype)
         , m_allowed_types(nullptr)
         , m_num_only(false)
@@ -43,7 +44,7 @@ public:
     /// Copy constructor makes sure to increment references
     Implementation(const Implementation& rhs) noexcept
         : m_options(rhs.m_options)
-        , m_resolver(rhs.m_resolver)
+        , m_resolver(rhs.m_resolver, m_options)
         , m_ntype(rhs.m_ntype)
         , m_allowed_types(Selectors::incref(rhs.m_allowed_types))
         , m_num_only(rhs.m_num_only)
@@ -54,7 +55,7 @@ public:
     /// Move constructor steals object, no need to re-increment
     Implementation(Implementation&& rhs) noexcept
         : m_options(std::move(rhs.m_options))
-        , m_resolver(std::move(rhs.m_resolver))
+        , m_resolver(std::move(rhs.m_resolver), m_options)
         , m_ntype(std::move(rhs.m_ntype))
         , m_allowed_types(std::exchange(rhs.m_allowed_types, nullptr))
         , m_num_only(std::exchange(rhs.m_num_only, false))
@@ -80,28 +81,42 @@ public:
     /// Set the action to perform when INF is found
     void set_inf_action(PyObject* val) noexcept(false)
     {
-        validate_not_disallow(val);
+        validate_not_disallow(val, "inf");
         m_resolver.set_inf_action(val);
     }
 
     /// Set the action to perform when NaN is found
     void set_nan_action(PyObject* val) noexcept(false)
     {
-        validate_not_disallow(val);
+        validate_not_disallow(val, "nan");
         m_resolver.set_nan_action(val);
+    }
+
+    /// Set the action to perform when a number underflows to zero
+    void set_underflow_action(PyObject* val) noexcept(false)
+    {
+        validate_not_disallow(val, "underflow");
+        m_resolver.set_underflow_action(val);
+    }
+
+    /// Set the action to perform when a number overflows to INF
+    void set_overflow_action(PyObject* val) noexcept(false)
+    {
+        validate_not_disallow(val, "overflow");
+        m_resolver.set_overflow_action(val);
     }
 
     /// Set the action to perform on conversion failure
     void set_fail_action(PyObject* val) noexcept(false)
     {
-        validate_not_allow_disallow_str_only_num_only(val);
+        validate_not_allow_disallow_str_only_num_only(val, "on_fail");
         m_resolver.set_fail_action(val);
     }
 
     /// Set the action to perform on type error
     void set_type_error_action(PyObject* val) noexcept(false)
     {
-        validate_not_allow_disallow_str_only_num_only(val);
+        validate_not_allow_disallow_str_only_num_only(val, "on_type_error");
         m_resolver.set_type_error_action(val);
     }
 
@@ -117,17 +132,23 @@ public:
     /// Set whether float to int conversion should include denoising
     void set_denoise(const bool val) noexcept { m_options.set_denoise(val); }
 
+    /// Set whether the input sign is applied to replacement values
+    void set_apply_sign_on_replace(const bool val) noexcept
+    {
+        m_options.set_apply_sign_on_replace(val);
+    }
+
     /// Set whether we accept NaN
     void set_nan_allowed(const PyObject* val) noexcept(false)
     {
-        validate_allow_disallow_str_only_num_only(val);
+        validate_allow_disallow_str_only_num_only(val, "nan");
         m_options.set_nan_allowed(val);
     }
 
     /// Set whether we accept INF
     void set_inf_allowed(const PyObject* val) noexcept(false)
     {
-        validate_allow_disallow_str_only_num_only(val);
+        validate_allow_disallow_str_only_num_only(val, "inf");
         m_options.set_inf_allowed(val);
     }
 
@@ -144,9 +165,9 @@ public:
     }
 
     /// Set whether we support all dunder methods for numbers
-    void set_extend_custom_conversion(const bool extend) noexcept
+    void set_replicate_builtin_behavior(const bool extend) noexcept
     {
-        m_options.set_extend_custom_conversion(extend);
+        m_options.set_replicate_builtin_behavior(extend);
     }
 
     /// Set the types of input we consider for checking
@@ -209,27 +230,32 @@ private:
     /**
      * \brief Validate the selector has only a "yes, no, num, str" value
      * \param selector The python object to validate
+     * \param param The parameter to validate
      * \throws fastnumbers_exception if not one of the four valid values
      */
     void validate_allow_disallow_str_only_num_only(
-        const PyObject* selector
+        const PyObject* selector, std::string_view param
     ) const noexcept(false);
 
     /**
      * \brief Validate the selector is not a "yes, no, num, str" value
      * \param selector The python object to validate
+     * \param param The parameter to validate
      * \throws fastnumbers_exception if one of the four valid values
      */
     void validate_not_allow_disallow_str_only_num_only(
-        const PyObject* selector
+        const PyObject* selector, std::string_view param
     ) const noexcept(false);
 
     /**
      * \brief Validate the selector is not "DISALLOWED"
      * \param selector The python object to validate
+     * \param param The parameter to validate
      * \throws fastnumbers_exception if the value is "DISALLOWED"
      */
-    void validate_not_disallow(const PyObject* selector) const noexcept(false);
+    void validate_not_disallow(
+        const PyObject* selector, std::string_view param
+    ) const noexcept(false);
 };
 
 /**
@@ -261,9 +287,12 @@ PyObject* iter_iteration_impl(
  * \param output The object containing the array to populate
  * \param inf The object specifying what action to take if INF is found
  * \param nan The object specifying what action to take if NaN is found
+ * \param overflow The object specifying what action to take if a float overflows
+ * \param underflow The object specifying what action to take if a float underflows
  * \param on_fail The object specifying what action to take on conversion failure
- * \param on_overflow The object specifying what action to take on overflow
+ * \param on_overflow The object specifying what action to take on integer overflow
  * \param on_type_error The object specifying what action to take on type error
+ * \param apply_sign_on_replace Whether the input's sign is applied to replacements
  * \param allow_underscores Whether or not it is OK for numbers to contain underscores
  * \param allow_unicode_chars Whether or not it is OK to convert individual unicode
  * characters
@@ -274,9 +303,12 @@ void array_impl(
     PyObject* output,
     PyObject* inf,
     PyObject* nan,
+    PyObject* overflow,
+    PyObject* underflow,
     PyObject* on_fail,
     PyObject* on_overflow,
     PyObject* on_type_error,
+    bool apply_sign_on_replace,
     bool allow_underscores,
     bool allow_unicode_chars,
     const int base = std::numeric_limits<int>::min()

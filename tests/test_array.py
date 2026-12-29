@@ -108,11 +108,18 @@ def test_invalid_argument_raises_type_error() -> None:
         fastnumbers.STRING_ONLY,
     ],
 )
-def test_selectors_are_rejected_when_invalid_for_inf_and_nan(selector: object) -> None:
-    with pytest.raises(ValueError, match="values for 'inf' and 'nan'"):
+def test_selectors_are_rejected_when_invalid_for_float_actions(
+    selector: object,
+) -> None:
+    message = "values for 'inf', 'nan', 'overflow', and 'underflow'"
+    with pytest.raises(ValueError, match=message):
         fastnumbers.try_array(["5"], inf=selector)  # type: ignore[call-overload]
-    with pytest.raises(ValueError, match="values for 'inf' and 'nan'"):
+    with pytest.raises(ValueError, match=message):
         fastnumbers.try_array(["5"], nan=selector)  # type: ignore[call-overload]
+    with pytest.raises(ValueError, match=message):
+        fastnumbers.try_array(["5"], overflow=selector)  # type: ignore[call-overload]
+    with pytest.raises(ValueError, match=message):
+        fastnumbers.try_array(["5"], underflow=selector)  # type: ignore[call-overload]
 
 
 @pytest.mark.parametrize(
@@ -219,12 +226,22 @@ class TestCPPProtections:
             fastnumbers._array(given, output)  # type: ignore[attr-defined] # noqa: SLF001
 
 
-kwargs = ["inf", "nan", "on_fail", "on_overflow", "on_type_error"]
+kwargs = [
+    "inf",
+    "nan",
+    "overflow",
+    "underflow",
+    "on_fail",
+    "on_overflow",
+    "on_type_error",
+]
 
 
 class KwargsType(TypedDict, total=False):
     inf: int
     nan: int
+    overflow: int
+    underflow: int
     on_fail: int
     on_overflow: int
     on_type_error: int
@@ -232,6 +249,31 @@ class KwargsType(TypedDict, total=False):
 
 class TestReplacements:
     """Test that the replacement mechanism works and raises intelligent exceptions"""
+
+    def test_signed_float_replacements_follow_input_sign(self) -> None:
+        given = [
+            "inf",
+            "-inf",
+            float("inf"),
+            float("-inf"),
+            "nan",
+            "-nan",
+            float("nan"),
+            -float("nan"),
+            "1e1000",
+            "-1e1000",
+            "1e-1000",
+            "-1e-1000",
+        ]
+        kwargs = {
+            "inf": 10,
+            "nan": 10,
+            "overflow": 10,
+            "underflow": 10,
+            "apply_sign_on_replace": True,
+        }
+        result = fastnumbers.try_array(given, dtype=np.float64, **kwargs)  # type: ignore[call-overload]
+        assert list(result) == [10.0, -10.0] * 6
 
     @pytest.mark.parametrize("data_type", data_types)
     @pytest.mark.parametrize("kwarg", kwargs)
@@ -279,19 +321,21 @@ class TestReplacements:
 
     @pytest.mark.parametrize("data_type", int_data_types)
     @pytest.mark.parametrize("kwarg", kwargs)
+    @pytest.mark.parametrize("replacement_kind", ["below", "above"])
     def test_extreme_replacement_type_for_int_gives_overflow_error(
-        self, data_type: str, kwarg: str
+        self, data_type: str, kwarg: str, replacement_kind: str
     ) -> None:
         given = [0, 1]
         result = array.array(formats[data_type], [0, 0])
         expected = rf"The default value of \S+ given to option '{kwarg}' "
         expected += f"cannot be converted to C type '{data_type}' without overflowing"
-        kwargs: KwargsType = {kwarg: extremes[data_type][0] - 1}  # type: ignore[misc]
+        if replacement_kind.endswith("below"):
+            replacement = extremes[data_type][0] - 1
+        else:
+            replacement = extremes[data_type][1] + 1
+
         with pytest.raises(OverflowError, match=expected):
-            fastnumbers.try_array(given, result, **kwargs)
-        kwargs = {kwarg: extremes[data_type][1] + 1}  # type: ignore[misc]
-        with pytest.raises(OverflowError, match=expected):
-            fastnumbers.try_array(given, result, **kwargs)
+            fastnumbers.try_array(given, result, **{kwarg: replacement})  # type: ignore[call-overload]
 
     @pytest.mark.parametrize("data_type", data_types)
     def test_replacement_callables_with_invalid_type_gives_type_error(
@@ -358,6 +402,74 @@ class TestReplacements:
         result = array.array(formats[data_type], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
         expected = array.array(formats[data_type], [2.0, 3.0, 5.0, 4.0, 5.0, 4.0, 7.0])
         fastnumbers.try_array(given, result, inf=5, nan=4, on_fail=2, on_type_error=3)
+        assert result == expected
+
+    @pytest.mark.parametrize("data_type", float_data_types)
+    def test_overflow_and_underflow_replacements_are_independent_of_inf_and_nan(
+        self, data_type: str
+    ) -> None:
+        given = [
+            "inf",
+            "-inf",
+            "nan",
+            "-nan",
+            "1e1000",
+            "-1e1000",
+            "1e-1000",
+            "-1e-1000",
+        ]
+        result = array.array(formats[data_type], [0.0] * len(given))
+        expected = array.array(
+            formats[data_type], [5.0, 5.0, 4.0, 4.0, 12.0, 12.0, 13.0, 13.0]
+        )
+
+        fastnumbers.try_array(
+            given,
+            result,
+            inf=5,
+            nan=4,
+            overflow=12,
+            underflow=13,
+        )
+
+        assert result == expected
+
+    def test_signed_zero_replacement_follows_input_sign(self) -> None:
+        given = ["1e-1000", "-1e-1000"]
+        kwargs = {"underflow": 0.0, "apply_sign_on_replace": True}
+        result = fastnumbers.try_array(given, dtype=np.float64, **kwargs)  # type: ignore[call-overload]
+        assert [bool(np.signbit(value)) for value in result] == [False, True]
+
+    @pytest.mark.parametrize(
+        "input_value, option",
+        [
+            ("-inf", "inf"),
+            ("-nan", "nan"),
+            ("-1e1000", "overflow"),
+            ("-1e-1000", "underflow"),
+        ],
+    )
+    def test_callable_replacements_ignore_apply_sign_on_replace(
+        self, input_value: str, option: str
+    ) -> None:
+        given = [input_value]
+        kwargs = {option: lambda _: 10, "apply_sign_on_replace": True}
+        result = fastnumbers.try_array(given, dtype=np.float64, **kwargs)  # type: ignore[call-overload]
+        assert list(result) == [10.0]
+
+    @pytest.mark.parametrize("data_type", float_data_types)
+    def test_overflow_and_underflow_replacement_callables(self, data_type: str) -> None:
+        given = ["1e1000", "-1e1000", "1e-1000", "-1e-1000"]
+        result = array.array(formats[data_type], [0.0] * len(given))
+        expected = array.array(formats[data_type], [6.0, 7.0, 8.0, 9.0])
+
+        fastnumbers.try_array(
+            given,
+            result,
+            overflow=len,
+            underflow=lambda value: len(value) + 1,
+        )
+
         assert result == expected
 
     @pytest.mark.parametrize("data_type", int_data_types)

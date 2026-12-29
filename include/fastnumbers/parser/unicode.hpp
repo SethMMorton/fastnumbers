@@ -29,14 +29,16 @@ public:
         // Store the sign
         set_negative(negative);
     }
+    UnicodeParser(const Py_UCS4, const bool, const UserOptions&&) = delete;
 
     // No default constructor
     UnicodeParser() = delete;
 
-    // Default copy/assignment and desctructor
-    UnicodeParser(const UnicodeParser&) = default;
+    // Move construction is supported, but copying and assignment are not
+    UnicodeParser(const UnicodeParser&) = delete;
     UnicodeParser(UnicodeParser&&) = default;
-    UnicodeParser& operator=(const UnicodeParser&) = default;
+    UnicodeParser& operator=(const UnicodeParser&) = delete;
+    UnicodeParser& operator=(UnicodeParser&&) = delete;
     ~UnicodeParser() = default;
 
     /// Convert the stored object to a python int
