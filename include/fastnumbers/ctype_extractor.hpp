@@ -335,6 +335,15 @@ private:
             throw exception_is_set();
         };
 
+        // Function to apply negation when appropriate.
+        auto negate = [](const T arg, const bool do_negation) -> T {
+            if constexpr (std::is_signed_v<T>) {
+                return do_negation ? -arg : arg;
+            } else {
+                return arg;
+            }
+        };
+
         // A safe and clean way to perform different actions on a std::variant based
         // on the stored type is to use std::visit, which will execute the correct
         // logic based on the overload that best matches the type currently stored
@@ -342,8 +351,8 @@ private:
         const bool apply_sign = m_options.apply_sign_on_replace();
         return std::visit(
             overloaded {
-                [apply_sign, is_negative](const T arg) -> T {
-                    return (apply_sign && is_negative) ? -arg : arg;
+                [apply_sign, is_negative, negate](const T arg) -> T {
+                    return negate(arg, apply_sign && is_negative);
                 },
                 [this, input, key](PyObject* arg) -> T {
                     return call_python_convert_result(arg, input, key);
