@@ -366,7 +366,11 @@ int _fn_parse_arguments(
         }
 
         if (as_bool) {
-            *((bool*)data) = PyObject_IsTrue(all_arguments[i]);
+            const int truthy = PyObject_IsTrue(all_arguments[i]);
+            if (truthy < 0) {
+                goto converting_failed;
+            }
+            *((bool*)data) = truthy != 0;
         } else {
             *((PyObject**)data) = all_arguments[i];
         }

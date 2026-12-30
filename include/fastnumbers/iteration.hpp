@@ -51,8 +51,8 @@ public:
     ListBuilder(ListBuilder&&) = delete;
     ListBuilder& operator=(const ListBuilder&) = delete;
 
-    // Default
-    ~ListBuilder() = default;
+    // Release the list if it was never handed to the caller
+    ~ListBuilder() noexcept { Py_XDECREF(m_list); }
 
     /**
      * \brief Add an item to the end of the list
@@ -71,8 +71,9 @@ public:
         // at the end of the list and we can just use append. Otherwise,
         // we insert the object directly into the list, replacing NULL.
         if (PyList_GET_SIZE(m_list) == m_index) {
-            if (PyList_Append(m_list, item)) {
-                Py_DECREF(m_list);
+            const int rc = PyList_Append(m_list, item);
+            Py_DECREF(item);
+            if (rc < 0) {
                 throw exception_is_set();
             }
         } else {
@@ -84,7 +85,18 @@ public:
     }
 
     /// Return the stored list to the user
-    PyObject* get() noexcept { return m_list; }
+    PyObject* get() noexcept(false)
+    {
+        // Drop unused slots if the length hint was too large
+        if (m_index < PyList_GET_SIZE(m_list)) {
+            if (PyList_SetSlice(m_list, m_index, PyList_GET_SIZE(m_list), nullptr) < 0) {
+                throw exception_is_set();
+            }
+        }
+        PyObject* list = m_list;
+        m_list = nullptr;
+        return list;
+    }
 
 private:
     /// The list itself
