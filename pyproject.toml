@@ -15,11 +15,6 @@ license = "MIT"
 keywords = ["conversion", "numeric", "performance"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
-    "Intended Audience :: Science/Research",
-    "Intended Audience :: Developers",
-    "Intended Audience :: Information Technology",
-    "Intended Audience :: System Administrators",
-    "Intended Audience :: Financial and Insurance Industry",
     "Operating System :: OS Independent",
     "Natural Language :: English",
     "Programming Language :: Python :: 3",
@@ -34,10 +29,6 @@ classifiers = [
     "Topic :: Text Processing",
     "Topic :: Text Processing :: Filters",
 ]
-
-[project.optional-dependencies]
-fast = ["fastnumbers >= 2.0.0"]
-icu = ["PyICU >= 1.0.0"]
 
 [project.urls]
 Homepage = "https://github.com/SethMMorton/fastnumbers"
