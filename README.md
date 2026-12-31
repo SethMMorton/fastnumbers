@@ -1,15 +1,10 @@
 # fastnumbers
 
 [![PyPI version](https://img.shields.io/pypi/v/fastnumbers.svg)](https://pypi.org/project/fastnumbers/)
-
 [![Supported Python versions](https://img.shields.io/pypi/pyversions/fastnumbers.svg)](https://pypi.org/project/fastnumbers/)
-
 [![License](https://img.shields.io/pypi/l/fastnumbers.svg)](https://github.com/SethMMorton/fastnumbers/blob/main/LICENSE)
-
 [![Test status](https://github.com/SethMMorton/fastnumbers/workflows/Tests/badge.svg)](https://github.com/SethMMorton/fastnumbers/actions)
-
 [![Coverage](https://codecov.io/gh/SethMMorton/fastnumbers/branch/main/graph/badge.svg)](https://codecov.io/gh/SethMMorton/fastnumbers)
-
 [![PyPI downloads](https://img.shields.io/pypi/dw/fastnumbers.svg)](https://pypi.org/project/fastnumbers/)
 
 Super-fast and clean conversions to numbers.
