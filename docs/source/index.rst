@@ -24,6 +24,7 @@ for everything else, including
 
    timing.rst
    api.rst
+   development.rst
    changelog.rst
 
 Indices and tables

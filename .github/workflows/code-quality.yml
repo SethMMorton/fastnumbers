@@ -24,11 +24,11 @@ jobs:
         with:
           python-version: "3.10"
 
-      - name: Install deps
-        run: python -m pip install ruff clang-format
+      - name: Install tox
+        run: python -m pip install tox
 
       - name: Run formatting checks
-        run: python dev/formatting.py --check
+        run: tox run -e lint-format
 
   static-analysis:
     name: Static Analysis
@@ -44,15 +44,22 @@ jobs:
         with:
           python-version: "3.10"
 
-      - name: Install ruff
-        run: python -m pip install ruff
+      - name: Install tox
+        run: python -m pip install tox
 
       - name: Run ruff
-        run: ruff check
+        run: tox run -e lint-static
 
   type-checking:
-    name: Type Checking
+    name: Type Checking (${{ matrix.checker.name }})
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        checker:
+          - name: MyPy
+            tox_env: types-mypy
+          - name: Pyright
+            tox_env: types-pyright
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -64,18 +71,11 @@ jobs:
         with:
           python-version: "3.10"
 
-      - name: Install Type Checkers
-        run: |
-          pip install mypy pyright hypothesis pytest numpy
-          python -m pip install --editable .
+      - name: Install tox
+        run: python -m pip install tox
 
-      - name: Run MyPy
-        run: |
-          mypy --strict tests
-
-      - name: Run Pyright
-        run: |
-          pyright tests
+      - name: Run ${{ matrix.checker.name }}
+        run: tox run -e ${{ matrix.checker.tox_env }}
 
   package-validation:
     name: Package Validation
@@ -91,13 +91,11 @@ jobs:
         with:
           python-version: "3.10"
 
-      - name: Install Validators
-        run: python -m pip install twine build
+      - name: Install tox
+        run: python -m pip install tox
 
-      - name: Run Validation
-        run: |
-          python -m build
-          twine check dist/*
+      - name: Validate built package
+        run: tox run -e lint-package
 
   warning-free-compilation:
     name: Warning-free Compilation
@@ -106,7 +104,6 @@ jobs:
       matrix:
         # Note, clang is used on macos, even though it says gcc
         os: [ubuntu-latest, windows-latest, macos-latest]
-
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
@@ -118,18 +115,10 @@ jobs:
         with:
           python-version: "3.15"
 
-      - name: Install Dependencies
+      - name: Install tox
         run: |
           python -m pip install --upgrade pip
-          python -m pip install build
-
-      - name: Set Environment
-        if: matrix.os != 'windows-latest'
-        run: echo FN_WARNINGS_AS_ERRORS=1 >> $GITHUB_ENV
-
-      - name: Set Environment (Windows)
-        if: matrix.os == 'windows-latest'
-        run: echo FN_WARNINGS_AS_ERRORS=1 >> $env:GITHUB_ENV
+          python -m pip install tox
 
       - name: Compile
-        run: python -m build --wheel
+        run: tox run -e lint-compile

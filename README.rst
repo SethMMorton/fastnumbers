@@ -27,7 +27,7 @@ Super-fast and clean conversions to numbers.
     - `Quick Start`_
     - `Timing`_
     - `High-level Algorithm`_
-    - `How To Run Tests`_
+    - `Development Checks`_
     - `History`_
 
 ``fastnumbers`` is a module with the following three objectives (in order
@@ -655,55 +655,13 @@ Use ``pip``!
 
     $ pip install fastnumbers
 
-How to Run Tests
-----------------
+Development Checks
+------------------
 
-Please note that ``fastnumbers`` is NOT set-up to support
-``python setup.py test``.
-
-The recommended way to run tests is with
-`tox <https://tox.readthedocs.io/en/latest/>`_.
-Suppose you want to run tests for Python 3.13 - you can run tests by simply
-executing the following:
-
-.. code-block:: sh
-
-    $ tox run -e py313
-
-``tox`` will create virtual a virtual environment for your tests and install
-all the needed testing requirements for you.
-
-If you want to run testing on all supported Python versions you can simply execute
-
-.. code-block:: sh
-
-    $ tox run
-
-You can change the how much "random" input your tests will try with
-
-.. code-block:: sh
-
-    # Run fewer tests with "random" input - much faster
-    $ tox run -- --hypothesis-profile fast
-
-    # Run more tests with "random" input - takes much longer but is more thorough
-    $ tox run -- --hypothesis-profile thorough
-
-If you want to run the performce analysis yourself, you can execute
-
-.. code-block:: sh
-
-    # This assumes Python 3.13 - adjust for the version you want to profile
-    $ tox run -e py313-prof
-
-If you do not wish to use ``tox``, you can install the testing dependencies with the
-``dev-requirements.txt`` file and then run the tests manually using
-`pytest <https://docs.pytest.org/en/latest/>`_.
-
-.. code-block:: sh
-
-    $ pip install -r dev/requirements.txt
-    $ pytest
+Use `tox <https://tox.readthedocs.io/en/latest/>`_ for tests and other
+development checks. See the
+`contributor guide <https://github.com/SethMMorton/fastnumbers/blob/main/CONTRIBUTING.md>`_
+for commands, including test profiles and performance analysis.
 
 Author
 ------

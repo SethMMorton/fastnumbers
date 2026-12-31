@@ -17,9 +17,14 @@ Unreleased
 - Support parsing decimal and power-of-two-base integer strings that exceed
   Python's `sys.int_info.default_max_str_digits` without changing that limit
   for `try_int`, `try_real`, and `try_forceint`
+- Add `AGENTS.md`
+- Add a pull request template
+- Add developer architecture overview
 
 ### Changed
 
+- Refresh contributor, release, and conduct guidance
+- Align CI quality checks with local tox workflows
 - Extend the `try_*` conversion functions to use `__int__` and `__float__`
   methods on user-defined numeric objects, while keeping the built-in
   replacement functions aligned with Python's built-in conversion behavior

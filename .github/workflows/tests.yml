@@ -37,36 +37,18 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install Dependencies
+      - name: Install tox
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pytest pytest-faulthandler hypothesis typing_extensions numpy
-
-      - name: Patch Doctests
-        run: python dev/patch-doctest.py
+          python -m pip install tox tox-gh-actions
 
       - name: Set Environment for Coverage
         if: matrix.os == 'ubuntu-latest'
         # Set flags for coverage
         run: echo FN_COV=1 >> $GITHUB_ENV
 
-      - name: Build and Install
-        if: matrix.os != 'ubuntu-latest'
-        run: |
-          python -m pip install --editable .
-
-      - name: Build and Install With Coverage
-        if: matrix.os == 'ubuntu-latest'
-        # We'll use this legacy method till coverage is supported with pip
-        run: |
-          python -m pip install "setuptools>=64" "setuptools-scm>=8.0"
-          python setup.py install
-
-      - name: Run Doctests
-        run: python -m doctest fastnumbers
-
-      - name: Run Unit Tests
-        run: pytest --hypothesis-profile=standard --doctest-glob=README.rst
+      - name: Run tox tests
+        run: tox run -- --hypothesis-profile=standard
 
       - name: Upload to CodeCov
         if: matrix.os == 'ubuntu-latest'
@@ -76,7 +58,7 @@ jobs:
           verbose: true
 
   test_no_numpy:
-    name: Try Without NumpPy
+    name: Try Without NumPy
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -93,10 +75,10 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install
+      - name: Install tox
         run: |
           python -m pip install --upgrade pip
-          python -m pip install --editable .
+          python -m pip install tox
 
-      - name: Ensure Run Without Error
-        run: python -c "import fastnumbers; print(fastnumbers.try_float('8.6'))"
+      - name: Verify import without NumPy
+        run: tox run -e "$(python -c 'import sys; print("py{0}{1}-nonumpy".format(*sys.version_info))')"
