@@ -1,6 +1,9 @@
 Unreleased
 ---
 
+[5.3.1] - 2026-12-31
+---
+
 ### Fixed
 
 - Addressed rendering problems of README on pypi by changing README to
@@ -561,6 +564,7 @@ Unreleased
   - Initial release of `fastnumbers`
 
 <!---Comparison links-->
+[5.3.1]: https://github.com/SethMMorton/fastnumbers/compare/5.3.0...5.3.1
 [5.3.0]: https://github.com/SethMMorton/fastnumbers/compare/5.2.0...5.3.0
 [5.2.0]: https://github.com/SethMMorton/fastnumbers/compare/5.1.1...5.2.0
 [5.1.1]: https://github.com/SethMMorton/fastnumbers/compare/5.1.0...5.1.1
