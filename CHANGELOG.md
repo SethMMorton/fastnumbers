@@ -1,6 +1,9 @@
 Unreleased
 ---
 
+[5.3.0] - 2026-12-31
+---
+
 ### Added
 
 - Support running with the GIL disabled on free-threaded CPython builds
@@ -551,6 +554,7 @@ Unreleased
   - Initial release of `fastnumbers`
 
 <!---Comparison links-->
+[5.3.0]: https://github.com/SethMMorton/fastnumbers/compare/5.2.0...5.3.0
 [5.2.0]: https://github.com/SethMMorton/fastnumbers/compare/5.1.1...5.2.0
 [5.1.1]: https://github.com/SethMMorton/fastnumbers/compare/5.1.0...5.1.1
 [5.1.0]: https://github.com/SethMMorton/fastnumbers/compare/5.0.1...5.1.0
