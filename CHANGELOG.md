@@ -1,6 +1,13 @@
 Unreleased
 ---
 
+### Fixed
+
+- Addressed rendering problems of README on pypi by changing README to
+  markdown format
+- Fixed readthedocs configuration issues that were causing documentation
+  to not be built
+
 [5.3.0] - 2026-12-31
 ---
 
