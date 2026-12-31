@@ -10,7 +10,7 @@ authors = [
 dynamic = ["version"]
 requires-python = ">=3.10"
 description = "Super-fast and clean conversions to numbers."
-readme = "README.rst"
+readme = "README.md"
 license = "MIT"
 keywords = ["conversion", "numeric", "performance"]
 classifiers = [
