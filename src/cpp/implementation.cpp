@@ -2,6 +2,8 @@
  * This file contains the high-level implementations for the Python-exposed functions
  */
 #include <limits>
+#include <mutex>
+#include <new>
 #include <sstream>
 #include <string_view>
 #include <variant>
@@ -245,6 +247,9 @@ struct FastnumbersIterator {
     /// Pointer to the active IterableManager
     IterableManager<PyObject*>* it_man;
 
+    /// Synchronizes simultaneous or reentrant calls to next()
+    std::mutex* it_mutex;
+
     /// The C++ iterator
     IterableManager<PyObject*>::ItemIterator it_iter;
 
@@ -254,8 +259,9 @@ struct FastnumbersIterator {
     /// Deallocate the itertor object
     static void dealloc(FastnumbersIterator* it) noexcept
     {
-        Py_DECREF(it->it_input);
+        Py_XDECREF(it->it_input);
         delete it->it_man;
+        delete it->it_mutex;
     }
 
     /// Get a guess of the length of the iterator
@@ -270,6 +276,13 @@ struct FastnumbersIterator {
     {
         assert(it != nullptr);
         assert(it->it_man != nullptr);
+        std::unique_lock<std::mutex> lock(*it->it_mutex, std::try_to_lock);
+        if (!lock.owns_lock()) {
+            PyErr_SetString(
+                PyExc_ValueError, "fastnumbers iterator is already executing"
+            );
+            return nullptr;
+        }
 
         // Run inside an exception handler to ensure anything we throw gets converted
         // into a Python exception.
@@ -331,8 +344,23 @@ PyObject* iter_iteration_impl(
         return nullptr;
     }
 
+    it->it_input = nullptr;
+    it->it_man = nullptr;
+    it->it_mutex = nullptr;
+    it->it_mutex = new (std::nothrow) std::mutex;
+    if (it->it_mutex == nullptr) {
+        PyErr_NoMemory();
+        Py_DECREF(it);
+        return nullptr;
+    }
+
     // Add to it the helper for iterating over the Python iterable
-    it->it_man = new IterableManager<PyObject*>(input, convert);
+    try {
+        it->it_man = new IterableManager<PyObject*>(input, convert);
+    } catch (...) {
+        Py_DECREF(it);
+        throw;
+    }
 
     // Initialize with the end
     it->it_iter = it->it_man->end();

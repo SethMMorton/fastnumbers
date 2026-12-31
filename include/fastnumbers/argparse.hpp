@@ -6,6 +6,9 @@
 
 #include <Python.h>
 
+#include <atomic>
+#include <mutex>
+
 /*
  * This file defines macros to help with keyword argument parsing.
  * This solves two issues as of now:
@@ -20,7 +23,9 @@
 
 #define FN_MAX_KWARGS 15
 
-typedef struct {
+typedef struct _FNArgParserCache {
+    std::atomic<bool> initialized;
+    std::mutex initialization_mutex;
     int npositional;
     int nargs;
     int npositional_only;
@@ -33,7 +38,8 @@ typedef struct {
  * The sole purpose of this macro is to hide the argument parsing cache.
  * Since this cache must be static, this also removes a source of error.
  */
-#define FN_PREPARE_ARGPARSER static _FNArgParserCache __argparse_cache = { -1 }
+#define FN_PREPARE_ARGPARSER                                                            \
+    static _FNArgParserCache __argparse_cache { }
 
 /**
  * Macro to help with argument parsing.

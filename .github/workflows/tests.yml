@@ -25,7 +25,12 @@ jobs:
             python-version: "3.15"
           - os: macos-26-intel
             python-version: "3.15"
-
+          - os: ubuntu-latest
+            python-version: "3.13t"
+          - os: ubuntu-latest
+            python-version: "3.14t"
+          - os: ubuntu-latest
+            python-version: "3.15t"
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
@@ -47,7 +52,12 @@ jobs:
         # Set flags for coverage
         run: echo FN_COV=1 >> $GITHUB_ENV
 
+      - name: Run free-threaded Python 3.13 checks
+        if: matrix.python-version == '3.13t'
+        run: tox run -e py313t
+
       - name: Run tox tests
+        if: matrix.python-version != '3.13t'
         run: tox run -- --hypothesis-profile=standard
 
       - name: Upload to CodeCov

@@ -1156,7 +1156,28 @@ static PyMethodDef fastnumbers_methods[] = {
     { nullptr, nullptr, 0, nullptr } /* Sentinel */
 };
 
-// Define the module interface
+#if PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION >= 13
+static int fastnumbers_exec(PyObject* module)
+{
+    return Selectors::initialize(module) ? 0 : -1;
+}
+
+static PyModuleDef_Slot module_slots[] = {
+    { Py_mod_gil, Py_MOD_GIL_NOT_USED },
+    { Py_mod_multiple_interpreters, Py_MOD_MULTIPLE_INTERPRETERS_NOT_SUPPORTED },
+    { Py_mod_exec, (void*)fastnumbers_exec },
+    { 0, nullptr },
+};
+
+static struct PyModuleDef moduledef = {
+    .m_base = PyModuleDef_HEAD_INIT,
+    .m_name = "fastnumbers",
+    .m_doc = fastnumbers__doc__,
+    .m_size = 0,
+    .m_methods = fastnumbers_methods,
+    .m_slots = module_slots,
+};
+#else
 static struct PyModuleDef moduledef = {
     .m_base = PyModuleDef_HEAD_INIT,
     .m_name = "fastnumbers",
@@ -1164,17 +1185,21 @@ static struct PyModuleDef moduledef = {
     .m_size = -1,
     .m_methods = fastnumbers_methods,
 };
+#endif
 
-// Actually create the module object itself
 PyMODINIT_FUNC PyInit_fastnumbers()
 {
-    PyObject* m = PyModule_Create(&moduledef);
-    if (m == nullptr) {
+#if PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION >= 13
+    return PyModuleDef_Init(&moduledef);
+#else
+    PyObject* module = PyModule_Create(&moduledef);
+    if (module == nullptr) {
         return nullptr;
     }
-    if (!Selectors::initialize(m)) {
-        Py_XDECREF(m);
+    if (!Selectors::initialize(module)) {
+        Py_DECREF(module);
         return nullptr;
     }
-    return m;
+    return module;
+#endif
 }

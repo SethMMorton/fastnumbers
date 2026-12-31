@@ -258,14 +258,18 @@ int _fn_parse_arguments(
     ...
 ) noexcept
 {
-    if (cache->npositional == -1) {
-        va_list va;
-        va_start(va, kwnames);
+    if (!cache->initialized.load(std::memory_order_acquire)) {
+        std::lock_guard<std::mutex> lock(cache->initialization_mutex);
+        if (!cache->initialized.load(std::memory_order_relaxed)) {
+            va_list va;
+            va_start(va, kwnames);
 
-        int res = initialize_keywords(funcname, cache, va);
-        va_end(va);
-        if (res < 0) {
-            return -1;
+            const int res = initialize_keywords(funcname, cache, va);
+            va_end(va);
+            if (res < 0) {
+                return -1;
+            }
+            cache->initialized.store(true, std::memory_order_release);
         }
     }
 

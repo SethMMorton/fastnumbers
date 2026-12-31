@@ -184,9 +184,15 @@ public:
         , m_seq_size(0)
         , m_convert(convert)
     {
-        if (PyList_Check(m_object) || PyTuple_Check(m_object)) {
+        if (PyList_Check(m_object)) {
             m_fast_sequence = m_object;
-            m_seq_size = PySequence_Fast_GET_SIZE(m_fast_sequence);
+            m_seq_size = PyList_Size(m_fast_sequence);
+            if (m_seq_size < 0) {
+                throw exception_is_set();
+            }
+        } else if (PyTuple_Check(m_object)) {
+            m_fast_sequence = m_object;
+            m_seq_size = PyTuple_GET_SIZE(m_fast_sequence);
         } else {
             if ((m_iterator = PyObject_GetIter(m_object)) == nullptr) {
                 throw exception_is_set();
@@ -356,6 +362,18 @@ private:
     std::function<PayloadType(PyObject*)> m_convert;
 
 private:
+    PyObject* get_sequence_item(const Py_ssize_t index) const noexcept
+    {
+#if PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION >= 13
+        if (PyList_Check(m_fast_sequence)) {
+            return PyList_GetItemRef(m_fast_sequence, index);
+        }
+        return Py_NewRef(PyTuple_GET_ITEM(m_fast_sequence, index));
+#else
+        return Py_NewRef(PySequence_Fast_GET_ITEM(m_fast_sequence, index));
+#endif
+    }
+
     std::optional<PayloadType> next() noexcept(false)
     {
         PyObject* item = nullptr;
@@ -368,16 +386,23 @@ private:
                 return std::nullopt;
             }
 
-            // Access the data in the input sequence directly.
-            // The returned object is a borrowed reference, so we do not
-            // need to manage the reference counts.
-            item = PySequence_Fast_GET_ITEM(m_fast_sequence, m_index);
+            item = get_sequence_item(m_index);
+            if (item == nullptr) {
+                throw exception_is_set();
+            }
 
             // Before moving on, increment our internal counter.
             m_index += 1;
 
             // Convert the item to the correct value and return.
-            return m_convert(item);
+            try {
+                PayloadType retval = m_convert(item);
+                Py_DECREF(item);
+                return retval;
+            } catch (...) {
+                Py_DECREF(item);
+                throw;
+            }
         }
 
         // Otherwise, the object was an iterator and we use the iteration

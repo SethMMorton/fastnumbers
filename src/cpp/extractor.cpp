@@ -4,6 +4,7 @@
 #include <Python.h>
 
 #include "fastnumbers/buffer.hpp"
+#include "fastnumbers/exception.hpp"
 #include "fastnumbers/extractor.hpp"
 #include "fastnumbers/parser.hpp"
 #include "fastnumbers/user_options.hpp"
@@ -50,11 +51,22 @@ extract_parser(PyObject* obj, Buffer& buffer, const UserOptions& options) noexce
             options
         );
     } else if (PyByteArray_Check(obj)) {
-        return CharacterParser(
-            PyByteArray_AS_STRING(obj),
-            static_cast<const std::size_t>(PyByteArray_GET_SIZE(obj)),
-            options
-        );
+        // Yes, this is an extra copy, but it protects from race conditions
+        // in a free-threaded build. Considering how rare this branch will
+        // be entered the simplicity of two copies is a worthwhile trade-off.
+        PyObject* bytes = PyBytes_FromObject(obj);
+        if (bytes == nullptr) {
+            throw exception_is_set();
+        }
+        const auto len = static_cast<std::size_t>(PyBytes_GET_SIZE(bytes));
+        try {
+            buffer.copy(PyBytes_AS_STRING(bytes), len);
+        } catch (...) {
+            Py_DECREF(bytes);
+            throw;
+        }
+        Py_DECREF(bytes);
+        return CharacterParser(buffer.start(), len, options);
     }
 
     // A less-common case is a memory buffer, which requires a bit extra
