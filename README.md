@@ -86,55 +86,55 @@ will show a sample interactive session using the `fastnumbers` API.
 ``` pycon
 >>> from fastnumbers import RAISE, try_float
 >>> # Convert string to a float
->>> try_float('56.07')
+>>> try_float("56.07")
 56.07
 >>> # Integers are converted to floats
 >>> try_float(54)
 54.0
 >>>
 >>> # Unconvertable string returned as-is by default
->>> try_float('bad input')
+>>> try_float("bad input")
 'bad input'
 >>> # Unconvertable strings can trigger a default value
->>> try_float('bad input', on_fail=0)
+>>> try_float("bad input", on_fail=0)
 0
 >>>
 >>> # One can ask inf or nan to be replaced with another value
->>> try_float('nan')
+>>> try_float("nan")
 nan
->>> try_float('nan', nan=0.0)
+>>> try_float("nan", nan=0.0)
 0.0
->>> try_float(float('nan'), nan=0.0)
+>>> try_float(float("nan"), nan=0.0)
 0.0
->>> try_float('56.07', nan=0.0)
+>>> try_float("56.07", nan=0.0)
 56.07
 >>>
 >>> # Toggle whether the inf/nan sign is applied to the replacement value
->>> try_float('-inf', inf=5.0)
+>>> try_float("-inf", inf=5.0)
 5.0
->>> try_float('-inf', inf=5.0, apply_sign_on_replace=True)
+>>> try_float("-inf", inf=5.0, apply_sign_on_replace=True)
 -5.0
 >>>
 >>> # The default built-in float behavior can be triggered with
 >>> # RAISE given to "on_fail".
->>> try_float('bad input', on_fail=RAISE) #doctest: +IGNORE_EXCEPTION_DETAIL
+>>> try_float("bad input", on_fail=RAISE)  # doctest: +IGNORE_EXCEPTION_DETAIL
 Traceback (most recent call last):
   ...
 ValueError: invalid literal for float(): bad input
 >>>
 >>> # A function can be used to return an alternate value for invalid input
->>> try_float('bad input', on_fail=len)
+>>> try_float("bad input", on_fail=len)
 9
 >>> try_float(54, on_fail=len)
 54.0
 >>>
 >>> # Single unicode characters can be converted...
->>> try_float('\u2164')  # Roman numeral 5 (V)
+>>> try_float("\u2164")  # Roman numeral 5 (V)
 5.0
->>> try_float('\u2466')  # 7 enclosed in a circle
+>>> try_float("\u2466")  # 7 enclosed in a circle
 7.0
 >>> # ... but this behavior can be disabled with allow_unicode_chars=False
->>> try_float('\u2164', allow_unicode_chars=False)
+>>> try_float("\u2164", allow_unicode_chars=False)
 '\u2164'
 ```
 
@@ -142,9 +142,9 @@ ValueError: invalid literal for float(): bad input
 
 ``` pycon
 >>> from fastnumbers import try_int
->>> try_int('1234')
+>>> try_int("1234")
 1234
->>> try_int('\u2466')
+>>> try_int("\u2466")
 7
 ```
 
@@ -153,13 +153,13 @@ fractional component of the return value.
 
 ``` pycon
 >>> from fastnumbers import try_real
->>> try_real('56')
+>>> try_real("56")
 56
->>> try_real('56.0')
+>>> try_real("56.0")
 56
->>> try_real('56.0', coerce=False)
+>>> try_real("56.0", coerce=False)
 56.0
->>> try_real('56.07')
+>>> try_real("56.07")
 56.07
 >>> try_real(56.07)
 56.07
@@ -173,11 +173,11 @@ fractional component of the return value.
 
 ``` pycon
 >>> from fastnumbers import try_forceint
->>> try_forceint('56')
+>>> try_forceint("56")
 56
->>> try_forceint('56.0')
+>>> try_forceint("56.0")
 56
->>> try_forceint('56.07')
+>>> try_forceint("56.07")
 56
 >>> try_forceint(56.07)
 56
@@ -245,25 +245,25 @@ default value is `fastnumbers.RAISE`, not `fastnumbers.INPUT`.
 >>> from fastnumbers import INPUT, RAISE, try_float
 >>> # You want to convert strings that can be converted to numbers, but
 >>> # leave the rest as strings. Use fastnumbers.INPUT (the default)
->>> try_float('45.6')
+>>> try_float("45.6")
 45.6
->>> try_float('invalid input')
+>>> try_float("invalid input")
 'invalid input'
->>> try_float('invalid input', on_fail=INPUT)
+>>> try_float("invalid input", on_fail=INPUT)
 'invalid input'
 >>>
 >>>
 >>>
 >>> # You want to convert any invalid string to NaN
->>> try_float('45.6', on_fail=float('nan'))
+>>> try_float("45.6", on_fail=float("nan"))
 45.6
->>> try_float('invalid input', on_fail=float('nan'))
+>>> try_float("invalid input", on_fail=float("nan"))
 nan
 >>>
 >>>
 >>>
 >>> # Simple callable case, send the input through some function to generate a number.
->>> try_float('invalid input', on_fail=lambda x: float(x.count('i')))  # count the 'i's
+>>> try_float("invalid input", on_fail=lambda x: float(x.count("i")))  # count the 'i's
 3.0
 >>>
 >>>
@@ -273,13 +273,14 @@ nan
 >>> # e.g. the input could be '45' or '(45)'. Also, suppose that if it
 >>> # still cannot be converted to a number we want to raise an exception.
 >>> def strip_parens_and_try_again(x):
-...     return try_float(x.strip('()'), on_fail=RAISE)
-...
->>> try_float('45', on_fail=strip_parens_and_try_again)
+...     return try_float(x.strip("()"), on_fail=RAISE)
+>>> try_float("45", on_fail=strip_parens_and_try_again)
 45.0
->>> try_float('(45)', on_fail=strip_parens_and_try_again)
+>>> try_float("(45)", on_fail=strip_parens_and_try_again)
 45.0
->>> try_float('invalid input', on_fail=strip_parens_and_try_again) #doctest: +IGNORE_EXCEPTION_DETAIL
+>>> try_float(
+...     "invalid input", on_fail=strip_parens_and_try_again
+... )  # doctest: +IGNORE_EXCEPTION_DETAIL
 Traceback (most recent call last):
   ...
 ValueError: invalid literal for float(): invalid input
@@ -291,13 +292,12 @@ ValueError: invalid literal for float(): invalid input
 >>> def log_and_default(x, log_method=print, default=0.0):
 ...     log_method("The input {!r} is not valid!".format(x))
 ...     return default
-...
->>> try_float('45', on_fail=log_and_default)
+>>> try_float("45", on_fail=log_and_default)
 45.0
->>> try_float('invalid input', on_fail=log_and_default)
+>>> try_float("invalid input", on_fail=log_and_default)
 The input 'invalid input' is not valid!
 0.0
->>> try_float('invalid input', on_fail=lambda x: log_and_default(x, default=float('nan')))
+>>> try_float("invalid input", on_fail=lambda x: log_and_default(x, default=float("nan")))
 The input 'invalid input' is not valid!
 nan
 ```
@@ -370,13 +370,13 @@ table and example:
 
 ``` pycon
 >>> from fastnumbers import try_float
->>> try_float('inf'), try_float('-inf')
+>>> try_float("inf"), try_float("-inf")
 (inf, -inf)
->>> try_float('nan'), try_float('-nan')
+>>> try_float("nan"), try_float("-nan")
 (nan, nan)
->>> try_float('1e1000'), try_float('-1e1000')
+>>> try_float("1e1000"), try_float("-1e1000")
 (inf, -inf)
->>> try_float('1e-1000'), try_float('-1e-1000')
+>>> try_float("1e-1000"), try_float("-1e-1000")
 (0.0, -0.0)
 ```
 
@@ -387,11 +387,11 @@ value. Replacement values are returned unchanged unless `apply_sign_on_replace=T
 set, which applies the input sign to the replacement value:
 
 ``` pycon
->>> try_float('-1e1000', overflow=25.0)
+>>> try_float("-1e1000", overflow=25.0)
 25.0
->>> try_float('-1e1000', overflow=25.0, apply_sign_on_replace=True)
+>>> try_float("-1e1000", overflow=25.0, apply_sign_on_replace=True)
 -25.0
->>> try_float('-1e-1000', underflow=25.0, apply_sign_on_replace=True)
+>>> try_float("-1e-1000", underflow=25.0, apply_sign_on_replace=True)
 -25.0
 ```
 
@@ -402,9 +402,9 @@ options is to return a `decimal.Decimal` object:
 
 ``` pycon
 >>> from decimal import Decimal
->>> try_float('-1e1000', overflow=Decimal, underflow=Decimal)
+>>> try_float("-1e1000", overflow=Decimal, underflow=Decimal)
 Decimal('-1E+1000')
->>> try_float('-1e-1000', overflow=Decimal, underflow=Decimal)
+>>> try_float("-1e-1000", overflow=Decimal, underflow=Decimal)
 Decimal('-1E-1000')
 ```
 
@@ -415,13 +415,13 @@ handle the event:
 
 ``` pycon
 >>> from fastnumbers import try_real
->>> try_real('1e1000', overflow=7) == 10**1000
+>>> try_real("1e1000", overflow=7) == 10**1000
 True
->>> try_real('1e1000', overflow=7, coerce=False)
+>>> try_real("1e1000", overflow=7, coerce=False)
 7
->>> try_real('1e-1000', underflow=7)
+>>> try_real("1e-1000", underflow=7)
 0
->>> try_real('1e-1000', underflow=7, coerce=False)
+>>> try_real("1e-1000", underflow=7, coerce=False)
 7
 ```
 
@@ -441,13 +441,13 @@ There is also the `query_type` function.
 >>> from fastnumbers import check_float
 >>> from fastnumbers import ALLOWED, DISALLOWED, NUMBER_ONLY, STRING_ONLY
 >>> # Check that a string can be converted to a float
->>> check_float('56')
+>>> check_float("56")
 True
->>> check_float('56', strict=True)
+>>> check_float("56", strict=True)
 False
->>> check_float('56.07')
+>>> check_float("56.07")
 True
->>> check_float('56.07 lb')
+>>> check_float("56.07 lb")
 False
 >>>
 >>> # Check if a given number is a float
@@ -459,17 +459,17 @@ False
 >>> # Specify if only strings or only numbers are allowed
 >>> check_float(56.07, consider=STRING_ONLY)
 False
->>> check_float('56.07', consider=NUMBER_ONLY)
+>>> check_float("56.07", consider=NUMBER_ONLY)
 False
 >>>
 >>> # Customize handling for nan or inf (see API for more details)
->>> check_float('nan')
+>>> check_float("nan")
 False
->>> check_float('nan', nan=ALLOWED)
+>>> check_float("nan", nan=ALLOWED)
 True
->>> check_float(float('nan'))
+>>> check_float(float("nan"))
 True
->>> check_float(float('nan'), nan=DISALLOWED)
+>>> check_float(float("nan"), nan=DISALLOWED)
 False
 ```
 
@@ -477,11 +477,11 @@ False
 
 ``` pycon
 >>> from fastnumbers import check_int
->>> check_int('56')
+>>> check_int("56")
 True
 >>> check_int(56)
 True
->>> check_int('56.0')
+>>> check_int("56.0")
 False
 >>> check_int(56.0)
 False
@@ -491,9 +491,9 @@ False
 
 ``` pycon
 >>> from fastnumbers import check_real
->>> check_real('56.0')
+>>> check_real("56.0")
 True
->>> check_real('56')
+>>> check_real("56")
 True
 >>> check_real(56.0)
 True
@@ -505,9 +505,9 @@ True
 
 ``` pycon
 >>> from fastnumbers import check_intlike
->>> check_intlike('56.0')
+>>> check_intlike("56.0")
 True
->>> check_intlike('56.7')
+>>> check_intlike("56.7")
 False
 >>> check_intlike(56.0)
 True
@@ -520,9 +520,9 @@ types, rather than whether or not it is one specific type.
 
 ``` pycon
 >>> from fastnumbers import query_type
->>> query_type('56.0')
+>>> query_type("56.0")
 <class 'float'>
->>> query_type('56')
+>>> query_type("56")
 <class 'int'>
 >>> query_type(56.0)
 <class 'float'>
@@ -530,11 +530,11 @@ types, rather than whether or not it is one specific type.
 <class 'int'>
 >>> query_type(56.0, coerce=True)
 <class 'int'>
->>> query_type('56.0', allowed_types=(float, int))
+>>> query_type("56.0", allowed_types=(float, int))
 <class 'float'>
->>> query_type('hey')
+>>> query_type("hey")
 <class 'str'>
->>> query_type('hey', allowed_types=(float, int))  # returns None
+>>> query_type("hey", allowed_types=(float, int))  # returns None
 ```
 
 ### Drop-in Replacement Functions
@@ -563,11 +563,11 @@ you do not want to actually shadow the built-in `int` function, you can do
 ``` pycon
 >>> # Use is identical to the built-in functions
 >>> from fastnumbers import float, int
->>> float('10')
+>>> float("10")
 10.0
->>> int('10')
+>>> int("10")
 10
->>> float('bad input') #doctest: +IGNORE_EXCEPTION_DETAIL
+>>> float("bad input")  # doctest: +IGNORE_EXCEPTION_DETAIL
 Traceback (most recent call last):
   ...
 ValueError: invalid literal for float(): bad input
@@ -578,11 +578,11 @@ input.
 
 ``` pycon
 >>> from fastnumbers import real
->>> real('56.0')
+>>> real("56.0")
 56
->>> real('56.7')
+>>> real("56.7")
 56.7
->>> real('56.0', coerce=False)
+>>> real("56.0", coerce=False)
 56.0
 ```
 
