@@ -3,6 +3,8 @@ Unreleased
 
 ### Added
 
+- Support running with the GIL disabled on free-threaded CPython builds
+  (issue [#103](https://github.com/SethMMorton/fastnumbers/issues/103))
 - Add support for Python 3.15
 - Add `allow_unicode_chars` option so users can disable the conversion
   of single unicode characters into numbers

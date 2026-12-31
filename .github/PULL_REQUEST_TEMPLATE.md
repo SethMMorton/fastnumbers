@@ -15,8 +15,7 @@ Issue: #
 
 - [ ] Minimal-to-no AI use
 - [ ] Human/Agent partner
-- [ ] Human-prompted, agent-written; human fully reviewed and understands all
-  code
+- [ ] Human-prompted, agent-written; human fully reviewed and understands all code
 - [ ] Human-prompted, agent-written; human partially understands code
 - [ ] Human has not reviewed code
 

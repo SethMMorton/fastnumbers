@@ -52,6 +52,7 @@ tox run -e format
 tox run -f lint
 tox run -f types
 tox run -e py313
+tox run -e py313t
 tox run -e py313-nonumpy
 tox run -e docs
 ```
@@ -74,6 +75,10 @@ Test environments are named for the Python version, such as `py313`; the
 corresponding `py313-nonumpy` environment checks importing without NumPy.
 Change the version suffix to select another configured Python version.
 `tox run` runs the default set of lint, type-checking, and test environments.
+Free-threaded environments append `t` to the version, such as `py315t`; they
+require the corresponding free-threaded interpreter and set `PYTHON_GIL=0`.
+Their tests additionally check that importing `fastnumbers` leaves the GIL
+disabled.
 
 For an action not exposed as a tox environment, use an appropriate
 tox-managed environment under `.tox` rather than a global tool or Python
