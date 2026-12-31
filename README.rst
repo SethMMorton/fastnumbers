@@ -623,28 +623,26 @@ Please look https://github.com/SethMMorton/fastnumbers/tree/main/profiling.
 High-Level Algorithm
 --------------------
 
-For integers, CPython goes to great lengths to ensure that your string input
-is converted to a number *correctly* and *losslessly* (you can prove this to
-yourself by examining the source code for
-`integer conversions <https://github.com/python/cpython/blob/e349bf23584eef20e0d1e1b2989d9b1430f15507/Objects/longobject.c#L2213>`_).
-This extra effort is only needed for integers that cannot fit into a 64-bit
-integer data type - for those that can, a naive algorithm of < 10 lines
-of C code is sufficient and significantly faster. ``fastnumbers`` uses a
-heuristic to determine if the input can be safely converted with the much
-faster naive algorithm, and if so it does so, falling back on
-the CPython implementation for longer input strings.
-Most real-world numbers pass the heuristic and so you should generally see
-improved performance with ``fastnumbers`` for integers.
-
-For floats, ``fastnumbers`` utilizes the ultra-fast
+For integers, ``fastnumbers`` uses the
 `fast_float::from_chars <https://github.com/fastfloat/fast_float>`_ function
-to convert strings representing floats into a C ``double`` both quickly *and
-safely* - the conversion provides the same accuracy as the CPython
+to parse values that fit in a fixed-width integer type. It detects invalid
+input and overflow, while avoiding the overhead of CPython's general-purpose
+arbitrary-precision parser for these common values. When an integer is too
+large for this fast path, ``fastnumbers`` falls back to CPython's parser to
+preserve the exact value.
+
+For floats, ``fastnumbers`` also uses ``fast_float::from_chars`` to convert
+strings representing floats into a C ``double`` both quickly *and safely* -
+the conversion provides the same accuracy as the CPython
 `float conversion function <https://github.com/python/cpython/blob/e349bf23584eef20e0d1e1b2989d9b1430f15507/Python/dtoa.c#L1434>`_
 but instead of scaling linearly with length of the input string it seems
 to have roughly constant performance. By completely bypassing the CPython
 converter we get significant performance gains with no penalty, so you
 should always see improved performance with ``fastnumbers`` for floats.
+
+For an overview of how inputs flow through the C++ implementation and where
+the parsers fit, see the
+`developer architecture overview <https://github.com/SethMMorton/fastnumbers/blob/main/docs/source/development.rst>`_.
 
 Installation
 ------------
